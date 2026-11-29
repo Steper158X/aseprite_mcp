@@ -73,6 +73,9 @@ describe("bridge origin and preview auth", () => {
     expect(originAllowed("http://127.0.0.1:7777", 7777)).toBe(true);
     expect(originAllowed("http://localhost:7777", 7777)).toBe(true);
     expect(originAllowed("http://[::1]:7777", 7777)).toBe(true);
+    expect(originAllowed("ws://127.0.0.1:7777", 7777)).toBe(true);
+    expect(originAllowed("wss://localhost:7777", 7777)).toBe(true);
+    expect(originAllowed("ws://evil.example", 7777)).toBe(false);
     expect(originAllowed("https://evil.example", 7777)).toBe(false);
     expect(originAllowed("http://127.0.0.1:9", 7777)).toBe(false);
     expect(originAllowed("not a url", 7777)).toBe(false);
@@ -113,6 +116,28 @@ describe("bridge origin and preview auth", () => {
       ws.on("error", () => resolve(403));
     });
     expect(status).toBe(403);
+  });
+
+  test("Aseprite Origin ws://127.0.0.1 completes the WebSocket handshake", async () => {
+    const bridge = new Bridge();
+    const handle = await startHttpServer({ port: 0, bridge, token: null });
+    handles.push(handle);
+
+    const status = await new Promise<number>((resolve, reject) => {
+      const ws = new NodeWebSocket(`ws://127.0.0.1:${handle.port}/aseprite`, {
+        headers: { Origin: `ws://127.0.0.1:${handle.port}` },
+      });
+      ws.on("open", () => {
+        ws.close();
+        resolve(101);
+      });
+      ws.on("unexpected-response", (_request, res) => {
+        void _request;
+        resolve(res.statusCode ?? 0);
+      });
+      ws.on("error", (err) => reject(err));
+    });
+    expect(status).toBe(101);
   });
 
   test("token comparison rejects a different length", () => {

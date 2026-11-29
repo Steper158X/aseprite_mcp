@@ -57,7 +57,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
   return value;
 }
 
-/** Missing Origin is allowed (Aseprite's client). A browser Origin must be this localhost port. */
+/** Missing Origin is allowed. Loopback http(s) and ws(s) origins are allowed. Other sites are not. */
 export function originAllowed(origin: string | undefined, port: number): boolean {
   if (!origin) return true;
   let url: URL;
@@ -66,7 +66,14 @@ export function originAllowed(origin: string | undefined, port: number): boolean
   } catch {
     return false;
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (
+    url.protocol !== "http:" &&
+    url.protocol !== "https:" &&
+    url.protocol !== "ws:" &&
+    url.protocol !== "wss:"
+  ) {
+    return false;
+  }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") return false;
   if (url.port && Number(url.port) !== port) return false;
