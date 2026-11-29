@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ASCII_FORMAT, formatAscii, parseAscii } from "../ascii-art.ts";
+import { RULES_CORE_NOTE } from "../rules.ts";
 import type { Router } from "../backend.ts";
 import { paletteRamp } from "../color.ts";
 import { analyzeColors, lintSprite, shadeGrid, snapGrid } from "../pixel-lint.ts";
@@ -133,7 +134,8 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
       description:
         "Read a layer, cel, or rectangle as an ASCII grid. Each glyph is one pixel. " +
         ASCII_FORMAT +
-        " Pass the same text to draw_ascii. '.' means transparent. Change only the glyphs that are wrong. Max 128x128.",
+        " Pass the same text to draw_ascii. '.' means transparent. Change only the glyphs that are wrong. Max 128x128. " +
+        RULES_CORE_NOTE,
       inputSchema: {
         rect: rectShape,
         ...layerFrameShape,
@@ -172,7 +174,8 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
       description:
         "Paint an ASCII grid from get_ascii in one undo step. " +
         ASCII_FORMAT +
-        " Every cell is painted, including '.' as #00000000, so editing one glyph changes only that pixel. draw_pixel_art still skips its transparent character.",
+        " Every cell is painted, including '.' as #00000000, so editing one glyph changes only that pixel. draw_pixel_art still skips its transparent character. " +
+        RULES_CORE_NOTE,
       inputSchema: {
         text: z.string().min(1).max(200000).describe("ASCII grid text from get_ascii"),
         ...layerFrameShape,
@@ -205,7 +208,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "apply_palette_preset",
     {
       description:
-        "Replace the sprite palette with a built-in preset: pico-8, game-boy, cga, dusk-5, moss-5, or ink-4. One undo step.",
+        `Replace the sprite palette with a built-in preset: pico-8, game-boy, cga, dusk-5, moss-5, or ink-4. One undo step. ${RULES_CORE_NOTE}`,
       inputSchema: {
         name: z.enum(PALETTE_PRESET_NAMES).describe("Preset name"),
       },
@@ -223,7 +226,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "palette_lock",
     {
       description:
-        "Read or set the palette lock. off leaves colors alone. reject makes drawing tools fail on a color that is not in the sprite palette. snap maps those colors to the nearest palette entry in OKLab. The lock lasts until the server restarts.",
+        `Read or set the palette lock. off leaves colors alone. reject makes drawing tools fail on a color that is not in the sprite palette. snap maps those colors to the nearest palette entry in OKLab. The lock lasts until the server restarts. ${RULES_CORE_NOTE}`,
       inputSchema: {
         mode: z
           .enum(["off", "reject", "snap"])
@@ -241,7 +244,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "palette_ramp",
     {
       description:
-        "Build a 2 to 16 step ramp from a base color in OKLCH. Shadows shift toward blue-purple with a small saturation change. Highlights shift toward yellow and lose more saturation. Lightness rises from the first color to the last. Pass apply:true to replace the sprite palette.",
+        `Build a 2 to 16 step ramp from a base color in OKLCH. Shadows shift toward blue-purple with a small saturation change. Highlights shift toward yellow and lose more saturation. Lightness rises from the first color to the last. Pass apply:true to replace the sprite palette. ${RULES_CORE_NOTE}`,
       inputSchema: {
         color: hexColorSchema.describe("Base color #RRGGBB or #RRGGBBAA"),
         steps: z.number().int().min(2).max(16).describe("Number of colors in the ramp"),
@@ -270,7 +273,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "palette_analyze",
     {
       description:
-        "Count palette colors and list hue ramps, near-duplicate colors, and ramp steps that are too close or jump. Also counts colors used in the current frame when the sprite is at most 65536 pixels.",
+        `Count palette colors and list hue ramps, near-duplicate colors, and ramp steps that are too close or jump. Also counts colors used in the current frame when the sprite is at most 65536 pixels. ${RULES_CORE_NOTE}`,
       inputSchema: { ...layerFrameShape },
     },
     async ({ layer, frame }) => {
@@ -300,7 +303,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "validate_sprite",
     {
       description:
-        "Lint a sprite, layer, or rectangle and return issues with coordinates. Checks off-palette pixels, stray pixels, doubled or broken outlines, equal-width banding, semi-transparent pixels, uneven stair steps, too many colors for the size, untagged frames, and uniform animation timing. Each issue has type, severity, x/y or a pixel list, and a short hint.",
+        `Lint a sprite, layer, or rectangle and return issues with coordinates. Checks off-palette pixels, stray pixels, doubled or broken outlines, equal-width banding, semi-transparent pixels, uneven stair steps, too many colors for the size, untagged frames, and uniform animation timing. Each issue has type, severity, x/y or a pixel list, and a short hint. ${RULES_CORE_NOTE}`,
       inputSchema: {
         rect: rectShape,
         ...layerFrameShape,
@@ -347,7 +350,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "recolor_shade",
     {
       description:
-        "Move opaque pixels in a rectangle or the selection one or more steps darker or lighter along the palette ramp. The ramp is grouped by hue, so a warm color stays on its warm ramp. Pixels already at the end of the ramp stay put. One undo step.",
+        `Move opaque pixels in a rectangle or the selection one or more steps darker or lighter along the palette ramp. The ramp is grouped by hue, so a warm color stays on its warm ramp. Pixels already at the end of the ramp stay put. One undo step. ${RULES_CORE_NOTE}`,
       inputSchema: {
         direction: z.enum(["darker", "lighter"]).describe("Which way to step along the ramp"),
         steps: z.number().int().min(1).max(8).optional().describe("How many ramp steps to move (default 1)"),
@@ -379,7 +382,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "snap_to_palette",
     {
       description:
-        "Map every opaque pixel in a rectangle or the selection to the nearest sprite-palette color in OKLab. Transparent pixels stay transparent. One undo step.",
+        `Map every opaque pixel in a rectangle or the selection to the nearest sprite-palette color in OKLab. Transparent pixels stay transparent. One undo step. ${RULES_CORE_NOTE}`,
       inputSchema: {
         rect: rectShape,
         ...layerFrameShape,

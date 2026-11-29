@@ -269,7 +269,7 @@ origin 0 0
 
 `apply_palette_preset` loads `pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5`, or `ink-4`. `palette_lock` can `reject` or `snap` a draw color that is not in the sprite palette. `palette_ramp` builds a hue-shifted ramp. `palette_analyze` counts colors and reports ramps, near-duplicates, and weak contrast. `validate_sprite` returns lint issues with coordinates. `recolor_shade` steps a region along the palette ramp. `snap_to_palette` maps each pixel to the nearest palette color.
 
-Placeholder notes live in `docs/rules/`. The server exposes them as the resource `rules://core` and the prompt `pixel-art-workflow`.
+The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, and `rules://critique`, plus the prompts `pixel-art-workflow` and `pixel-art-critique`. `docs/rules/sources.md` is a maintainer reading list and is not served.
 
 ---
 

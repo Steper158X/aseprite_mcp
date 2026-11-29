@@ -1,9 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { listRules, readRule } from "../rules.ts";
+import { listRules, readRule, RULE_PROMPTS } from "../rules.ts";
 
 export function registerRuleDocs(server: McpServer): void {
-  const names = listRules();
-  for (const name of names) {
+  for (const name of listRules()) {
     const uri = `rules://${name}`;
     server.registerResource(
       name,
@@ -19,19 +18,18 @@ export function registerRuleDocs(server: McpServer): void {
     );
   }
 
-  server.registerPrompt(
-    "pixel-art-workflow",
-    {
-      title: "Pixel art workflow",
-      description: "Load the pixel-art workflow notes from docs/rules/pixel-art-workflow.md.",
-    },
-    async () => ({
-      messages: [
-        {
-          role: "user",
-          content: { type: "text", text: readRule("pixel-art-workflow") },
-        },
-      ],
-    }),
-  );
+  for (const prompt of RULE_PROMPTS) {
+    server.registerPrompt(
+      prompt.name,
+      { title: prompt.title, description: prompt.description },
+      async () => ({
+        messages: [
+          {
+            role: "user",
+            content: { type: "text", text: readRule(prompt.rule) },
+          },
+        ],
+      }),
+    );
+  }
 }

@@ -10,7 +10,7 @@ import {
 import { lockColors, setPaletteLock } from "../src/palette-lock.ts";
 import { listPalettePresets, palettePreset } from "../src/palette-presets.ts";
 import { analyzeColors, lintFrames, lintSprite, shadeHex } from "../src/pixel-lint.ts";
-import { listRules, readRule } from "../src/rules.ts";
+import { listRules, readRule, RULE_PROMPTS } from "../src/rules.ts";
 
 const T = "#00000000";
 const R = "#ff0000ff";
@@ -20,10 +20,50 @@ function hueDistance(from: number, to: number): number {
 }
 
 describe("rules", () => {
-  test("loads the placeholder markdown and rejects a path", () => {
-    expect(listRules()).toEqual(["core", "pixel-art-workflow"]);
-    expect(readRule("core")).toContain("placeholder");
-    expect(readRule("pixel-art-workflow")).toContain("placeholder");
+  test("every served rule file loads, and sources.md stays off the resource list", () => {
+    expect(listRules()).toEqual(["animation", "core", "critique", "workflow"]);
+    const markers: Record<string, string> = {
+      animation: "# Animation Rules",
+      core: "# Core Pixel-Art Rules",
+      critique: "# Critique Checklist",
+      workflow: "# Workflow: Brief to Done",
+    };
+    for (const name of listRules()) {
+      const text = readRule(name);
+      const marker = markers[name];
+      if (!marker) throw new Error(`missing marker for ${name}`);
+      expect(text.length).toBeGreaterThan(400);
+      expect(text).toContain(marker);
+    }
+    for (const tool of [
+      "get_ascii",
+      "draw_ascii",
+      "validate_sprite",
+      "apply_palette_preset",
+      "palette_lock",
+      "palette_ramp",
+      "palette_analyze",
+      "recolor_shade",
+      "snap_to_palette",
+      "1024",
+    ]) {
+      expect(readRule("workflow")).toContain(tool);
+    }
+    expect(readRule("workflow")).not.toContain("Planned");
+    expect(readRule("sources")).toContain("Sources Consulted");
+    expect(listRules()).not.toContain("sources");
+    expect(RULE_PROMPTS.map((prompt) => prompt.rule).sort()).toEqual([
+      "animation",
+      "core",
+      "critique",
+      "workflow",
+    ]);
+    expect(RULE_PROMPTS.map((prompt) => prompt.name)).toEqual([
+      "pixel-art-core",
+      "pixel-art-workflow",
+      "pixel-art-animation",
+      "pixel-art-critique",
+    ]);
     expect(() => readRule("../secret")).toThrow(/Unknown rule/);
   });
 });

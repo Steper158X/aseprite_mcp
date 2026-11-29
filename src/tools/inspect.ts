@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Router } from "../backend.ts";
 import { asArray } from "../protocol.ts";
+import { RULES_CORE_NOTE } from "../rules.ts";
 import { jsonOk, toolError } from "./common.ts";
 
 export function registerInspectTools(server: McpServer, router: Router): void {
@@ -9,7 +10,7 @@ export function registerInspectTools(server: McpServer, router: Router): void {
     "get_screenshot",
     {
       description:
-        "Render the active sprite (or one layer) with nearest-neighbor scaling so pixels stay crisp. The long side is scaled toward maxSize (default 1024): smaller sprites are scaled up, larger ones down. Pass grid to draw a 1px lattice on the preview image only.",
+        `Render the active sprite (or one layer) with nearest-neighbor scaling so pixels stay crisp. The long side is scaled toward maxSize (default 1024): smaller sprites are scaled up, larger ones down. Pass grid to draw a 1px lattice on the preview image only. ${RULES_CORE_NOTE}`,
       inputSchema: {
         frame: z
           .number()

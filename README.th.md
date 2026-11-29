@@ -266,7 +266,7 @@ origin 0 0
 
 `apply_palette_preset` ใส่พาเลต `pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5` หรือ `ink-4` `palette_lock` ตั้งเป็น `reject` หรือ `snap` เมื่อสีที่วาดไม่อยู่ในพาเลต `palette_ramp` สร้างแรมป์ที่เลื่อนฮิว `palette_analyze` นับสี แล้วรายงานแรมป์ สีที่ใกล้กันเกินไป และคอนทราสต์ที่อ่อน `validate_sprite` คืนปัญหาพร้อมพิกัด `recolor_shade` เลื่อนสีในพื้นที่ไปตามแรมป์ `snap_to_palette` จับทุกพิกเซลไปสีพาเลตที่ใกล้สุด
 
-ข้อความตัวอย่างอยู่ใน `docs/rules/` เซิร์ฟเวอร์เปิดเป็นรีซอร์ส `rules://core` และพรอมต์ `pixel-art-workflow`
+กติกาพิกเซลอาร์ตอยู่ใน `docs/rules/` เซิร์ฟเวอร์เปิดเป็น `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique` และพรอมต์ `pixel-art-workflow` กับ `pixel-art-critique` ไฟล์ `docs/rules/sources.md` เป็นรายการอ่านของผู้ดูแล และไม่ถูกเสิร์ฟ
 
 ใช้ที่อยู่โฟลเดอร์ที่มีอยู่จริงบนเครื่องคุณ
 
