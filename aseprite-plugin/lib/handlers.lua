@@ -410,6 +410,53 @@ return function(util)
     return handlers.get_sprite_info({})
   end
 
+  -- ui=false hides the file picker only. Format option windows (GIF Options,
+  -- JPEG quality, WebP, TGA) open whenever the matching show_alert preference
+  -- is on and the GUI is available. The tags/duration warning is a separate alert.
+  local function withoutExportDialogs(loop, export)
+    if not app.preferences then
+      return export()
+    end
+    local saved = {}
+    local function setOption(sectionName, key, value)
+      local section = app.preferences[sectionName]
+      local previous = section[key]
+      section[key] = value
+      saved[#saved + 1] = { section = section, key = key, value = previous }
+    end
+    local function restore()
+      for i = #saved, 1, -1 do
+        local item = saved[i]
+        item.section[item.key] = item.value
+      end
+    end
+    local prepared, prepErr = pcall(function()
+      setOption("gif", "show_alert", false)
+      setOption("gif", "loop", loop)
+      setOption("jpeg", "show_alert", false)
+      setOption("webp", "show_alert", false)
+      setOption("webp", "loop", loop)
+      setOption("tga", "show_alert", false)
+      setOption("css", "show_alert", false)
+      setOption("svg", "show_alert", false)
+      setOption("save_file", "show_file_format_doesnt_support_alert", false)
+      setOption("save_file", "show_export_animation_in_sequence_alert", false)
+    end)
+    if not prepared then
+      pcall(restore)
+      error(prepErr)
+    end
+    local ok, result = pcall(export)
+    local restored, restoreErr = pcall(restore)
+    if not ok then
+      error(result)
+    end
+    if not restored then
+      error(restoreErr)
+    end
+    return result
+  end
+
   function handlers.save_sprite(params)
     local sprite = app.activeSprite or app.sprite
     if not sprite then
@@ -432,6 +479,13 @@ return function(util)
     if frameNumber ~= nil and type(frameNumber) ~= "number" then
       error("frame must be a 1-based frame number")
     end
+    local loop = true
+    if params and params.loop ~= nil then
+      if type(params.loop) ~= "boolean" then
+        error("loop must be a boolean")
+      end
+      loop = params.loop
+    end
 
     local function restoreName()
       if sprite.filename ~= previousName then
@@ -443,41 +497,44 @@ return function(util)
       return app.fs.isFile(path)
     end
 
-    -- Saving the aseprite document itself is allowed to rename it.
-    if isAse and not copyOnly then
-      local ok = sprite:saveAs(targetPath)
-      if not ok and not wrote(targetPath) then
-        error("Failed to save sprite to: " .. targetPath)
+    return withoutExportDialogs(loop, function()
+      -- Saving the aseprite document itself is allowed to rename it.
+      if isAse and not copyOnly then
+        local ok = sprite:saveAs(targetPath)
+        if not ok and not wrote(targetPath) then
+          error("Failed to save sprite to: " .. targetPath)
+        end
+        return { path = targetPath, saved = true, frames = "document" }
       end
-      return { path = targetPath, saved = true, frames = "document" }
-    end
 
-    -- One raster frame never asks about tags and never renames the document.
-    local singleFrame = ext == "png" or ext == "jpg" or ext == "jpeg" or ext == "bmp" or ext == "tga" or frameNumber ~= nil
-    if singleFrame and not isAse then
-      local index = frameNumber and math.floor(frameNumber) or (app.activeFrame and app.activeFrame.frameNumber) or 1
-      if index < 1 or index > #sprite.frames then
-        error("frame out of range: " .. tostring(index))
+      -- One raster frame never asks about tags and never renames the document.
+      -- jpg/jpeg/tga still have format-option dialogs, so this stays inside the guard.
+      local singleFrame = ext == "png" or ext == "jpg" or ext == "jpeg" or ext == "bmp" or ext == "tga" or frameNumber ~= nil
+      if singleFrame and not isAse then
+        local index = frameNumber and math.floor(frameNumber) or (app.activeFrame and app.activeFrame.frameNumber) or 1
+        if index < 1 or index > #sprite.frames then
+          error("frame out of range: " .. tostring(index))
+        end
+        local img = Image(sprite.spec)
+        img:drawSprite(sprite, index)
+        local ok = img:saveAs(targetPath)
+        restoreName()
+        if not ok and not wrote(targetPath) then
+          error("Failed to export frame to: " .. targetPath)
+        end
+        return { path = targetPath, saved = true, frames = "single", frame = index }
       end
-      local img = Image(sprite.spec)
-      img:drawSprite(sprite, index)
-      local ok = img:saveAs(targetPath)
+
+      if not app.command or not app.command.SaveFileCopyAs then
+        error("This Aseprite build cannot export without a dialog")
+      end
+      app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
       restoreName()
-      if not ok and not wrote(targetPath) then
-        error("Failed to export frame to: " .. targetPath)
+      if not wrote(targetPath) then
+        error("Failed to export to: " .. targetPath)
       end
-      return { path = targetPath, saved = true, frames = "single", frame = index }
-    end
-
-    if not app.command or not app.command.SaveFileCopyAs then
-      error("This Aseprite build cannot export without a dialog")
-    end
-    app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
-    restoreName()
-    if not wrote(targetPath) then
-      error("Failed to export to: " .. targetPath)
-    end
-    return { path = targetPath, saved = true, frames = "all" }
+      return { path = targetPath, saved = true, frames = "all", loop = loop }
+    end)
   end
 
   function handlers.add_layer(params)
