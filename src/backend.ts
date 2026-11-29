@@ -77,6 +77,7 @@ export class LiveBackend implements Backend {
     frame?: number;
     scale?: number;
     maxSize?: number;
+    grid?: boolean;
     layer?: string;
   }): Promise<RenderedPreview | null> {
     mkdirSync(this.workdir, { recursive: true });
@@ -87,6 +88,7 @@ export class LiveBackend implements Backend {
       if (opts?.frame !== undefined) params.frame = opts.frame;
       if (opts?.scale !== undefined) params.scale = opts.scale;
       if (opts?.maxSize !== undefined) params.maxSize = opts.maxSize;
+      if (opts?.grid) params.grid = true;
       if (opts?.layer !== undefined) params.layer = opts.layer;
 
       const meta = await this.bridge.call<{
@@ -224,6 +226,7 @@ export class Router {
     frame?: number;
     scale?: number;
     maxSize?: number;
+    grid?: boolean;
     layer?: string;
   }): Promise<{ mode: BackendKind } & RenderedPreview> {
     await this.bridge.ensureListening();

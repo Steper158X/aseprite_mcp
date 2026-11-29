@@ -54,6 +54,10 @@ console.log(`Packaged extension into assets: ${packed.extPath}`);
 
 // Copy plugin + preview next to the binaries so packageRoot(execDir) works without ASEPRITE_MCP_ROOT.
 copyPluginTree(join(assetsDir, "aseprite-plugin"), join(outRoot, "aseprite-plugin"));
+mkdirSync(join(outRoot, "docs"), { recursive: true });
+cpSync(join(root, "docs", "rules"), join(outRoot, "docs", "rules"), { recursive: true });
+mkdirSync(join(assetsDir, "docs"), { recursive: true });
+cpSync(join(root, "docs", "rules"), join(assetsDir, "docs", "rules"), { recursive: true });
 mkdirSync(join(outRoot, "preview"), { recursive: true });
 cpSync(join(assetsDir, "preview", "index.html"), join(outRoot, "preview", "index.html"));
 const extSrc = join(assetsDir, "aseprite-mcp-bridge.aseprite-extension");

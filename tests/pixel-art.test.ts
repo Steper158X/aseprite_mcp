@@ -10,6 +10,7 @@ import {
 import { lockColors, setPaletteLock } from "../src/palette-lock.ts";
 import { listPalettePresets, palettePreset } from "../src/palette-presets.ts";
 import { analyzeColors, lintFrames, lintSprite, shadeHex } from "../src/pixel-lint.ts";
+import { listRules, readRule } from "../src/rules.ts";
 
 const T = "#00000000";
 const R = "#ff0000ff";
@@ -17,6 +18,15 @@ const R = "#ff0000ff";
 function hueDistance(from: number, to: number): number {
   return Math.abs(hueDelta(from, to));
 }
+
+describe("rules", () => {
+  test("loads the placeholder markdown and rejects a path", () => {
+    expect(listRules()).toEqual(["core", "pixel-art-workflow"]);
+    expect(readRule("core")).toContain("placeholder");
+    expect(readRule("pixel-art-workflow")).toContain("placeholder");
+    expect(() => readRule("../secret")).toThrow(/Unknown rule/);
+  });
+});
 
 describe("paletteRamp", () => {
   test("walks from a cooler shadow to a warmer highlight with rising lightness", () => {

@@ -302,11 +302,15 @@ export class HeadlessBackend implements Backend {
     frame?: number;
     scale?: number;
     maxSize?: number;
+    grid?: boolean;
     layer?: string;
   }): Promise<RenderedPreview | null> {
     return this.enqueue(async () => {
       const hasCustomOpts =
-        opts?.frame !== undefined || opts?.scale !== undefined || opts?.maxSize !== undefined;
+        opts?.frame !== undefined ||
+        opts?.scale !== undefined ||
+        opts?.maxSize !== undefined ||
+        opts?.grid === true;
       if (!hasCustomOpts && this.latestPreview) {
         return this.latestPreview;
       }
@@ -323,6 +327,7 @@ export class HeadlessBackend implements Backend {
             ...(opts?.frame !== undefined ? { frame: opts.frame } : {}),
             ...(opts?.scale !== undefined ? { scale: opts.scale } : {}),
             ...(opts?.maxSize !== undefined ? { maxSize: opts.maxSize } : {}),
+            ...(opts?.grid ? { grid: true } : {}),
             ...(opts?.layer !== undefined ? { layer: opts.layer } : {}),
           },
           { save: false, render: false },

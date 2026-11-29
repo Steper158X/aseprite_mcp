@@ -9,7 +9,7 @@ export function registerInspectTools(server: McpServer, router: Router): void {
     "get_screenshot",
     {
       description:
-        "Render the active sprite (or one layer) with nearest-neighbor scaling so the longest side is at most maxSize (default 512) and return it as a PNG image.",
+        "Render the active sprite (or one layer) with nearest-neighbor scaling so pixels stay crisp. The long side is scaled toward maxSize (default 1024): smaller sprites are scaled up, larger ones down. Pass grid to draw a 1px lattice on the preview image only.",
       inputSchema: {
         frame: z
           .number()
@@ -30,7 +30,11 @@ export function registerInspectTools(server: McpServer, router: Router): void {
           .min(1)
           .max(4096)
           .optional()
-          .describe("Longest side of the returned PNG in pixels (default 512). Larger sprites are downscaled."),
+          .describe("Longest side of the returned PNG in pixels (default 1024). Smaller sprites are scaled up with nearest-neighbor; larger ones are scaled down."),
+        grid: z
+          .boolean()
+          .optional()
+          .describe("Draw a 1px lattice on the preview after scaling. Requires a scale of at least 2. Does not modify the sprite."),
         layer: z
           .string()
           .min(1)
@@ -38,12 +42,13 @@ export function registerInspectTools(server: McpServer, router: Router): void {
           .describe("Render only this layer (name or Group/Name path). Omit for the flattened sprite."),
       },
     },
-    async ({ frame, scale, maxSize, layer }) => {
+    async ({ frame, scale, maxSize, grid, layer }) => {
       try {
         const rendered = await router.render({
           frame,
           scale,
-          maxSize: maxSize ?? 512,
+          maxSize: maxSize ?? 1024,
+          ...(grid ? { grid: true } : {}),
           layer,
         });
         return {
@@ -63,6 +68,7 @@ export function registerInspectTools(server: McpServer, router: Router): void {
                 spriteHeight: rendered.spriteHeight,
                 scale: rendered.scale,
                 frame: rendered.frame,
+                grid: grid === true,
               }),
             },
           ],

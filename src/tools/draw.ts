@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Router } from "../backend.ts";
 import { MAX_RASTER_PIXELS, rasterizePixelArt } from "../raster.ts";
 import { hexColorSchema, layerFrameShape, runBackendTool, toolError } from "./common.ts";
+import { guardColors } from "./palette-guard.ts";
 
 const MAX_PIXELS = MAX_RASTER_PIXELS;
 const MAX_DIM = 4096;
@@ -28,20 +29,30 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         ...layerFrameShape,
       },
     },
-    async ({ pixels, layer, frame }) =>
-      runBackendTool(
-        router,
-        "draw_pixels",
-        { pixels, layer, frame },
-        { mutating: true, toolName: "draw_pixels" },
-      ),
+    async ({ pixels, layer, frame }) => {
+      try {
+        const colors = await guardColors(
+          router,
+          pixels.map((pixel) => pixel.color),
+        );
+        const locked = pixels.map((pixel, index) => ({ ...pixel, color: colors[index] ?? pixel.color }));
+        return await runBackendTool(
+          router,
+          "draw_pixels",
+          { pixels: locked, layer, frame },
+          { mutating: true, toolName: "draw_pixels" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(
     "draw_pixel_art",
     {
       description:
-        "Draw a sprite grid from ASCII rows and a character-to-hex palette map in a single undo step. Coordinates are 0-based from top-left; frames are 1-based; transparentChar (default '.') is skipped. Use get_screenshot afterward to inspect your work.",
+        "Draw a sprite grid from ASCII rows and a character-to-hex palette map in a single undo step. Coordinates are 0-based from top-left; frames are 1-based; transparentChar (default '.') is skipped and does not erase pixels. To change pixels that are already there, including erasing with '.', use get_ascii and draw_ascii. Use get_screenshot afterward to inspect your work.",
       inputSchema: {
         x: z.number().int().describe("Top-left 0-based X offset on the canvas"),
         y: z.number().int().describe("Top-left 0-based Y offset on the canvas"),
@@ -63,7 +74,17 @@ export function registerDrawTools(server: McpServer, router: Router): void {
     },
     async ({ x, y, rows, palette, transparentChar, layer, frame }) => {
       try {
-        const pixels = rasterizePixelArt(x, y, rows, palette, transparentChar ?? ".");
+        const entries = Object.entries(palette);
+        const lockedColors = await guardColors(
+          router,
+          entries.map(([, color]) => color),
+        );
+        const lockedPalette: Record<string, string> = {};
+        entries.forEach(([glyph], index) => {
+          const color = lockedColors[index];
+          if (color !== undefined) lockedPalette[glyph] = color;
+        });
+        const pixels = rasterizePixelArt(x, y, rows, lockedPalette, transparentChar ?? ".");
         return await runBackendTool(
           router,
           "draw_pixels",
@@ -97,13 +118,19 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         ...layerFrameShape,
       },
     },
-    async ({ x1, y1, x2, y2, color, size, layer, frame }) =>
-      runBackendTool(
-        router,
-        "draw_line",
-        { x1, y1, x2, y2, color, ...(size !== undefined ? { size } : {}), layer, frame },
-        { mutating: true, toolName: "draw_line" },
-      ),
+    async ({ x1, y1, x2, y2, color, size, layer, frame }) => {
+      try {
+        const [locked] = await guardColors(router, [color]);
+        return await runBackendTool(
+          router,
+          "draw_line",
+          { x1, y1, x2, y2, color: locked ?? color, ...(size !== undefined ? { size } : {}), layer, frame },
+          { mutating: true, toolName: "draw_line" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(
@@ -121,22 +148,28 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         ...layerFrameShape,
       },
     },
-    async ({ x, y, width, height, color, filled, layer, frame }) =>
-      runBackendTool(
-        router,
-        "draw_rect",
-        {
-          x,
-          y,
-          width,
-          height,
-          color,
-          ...(filled !== undefined ? { filled } : {}),
-          layer,
-          frame,
-        },
-        { mutating: true, toolName: "draw_rect" },
-      ),
+    async ({ x, y, width, height, color, filled, layer, frame }) => {
+      try {
+        const [locked] = await guardColors(router, [color]);
+        return await runBackendTool(
+          router,
+          "draw_rect",
+          {
+            x,
+            y,
+            width,
+            height,
+            color: locked ?? color,
+            ...(filled !== undefined ? { filled } : {}),
+            layer,
+            frame,
+          },
+          { mutating: true, toolName: "draw_rect" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(
@@ -154,22 +187,28 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         ...layerFrameShape,
       },
     },
-    async ({ x, y, width, height, color, filled, layer, frame }) =>
-      runBackendTool(
-        router,
-        "draw_ellipse",
-        {
-          x,
-          y,
-          width,
-          height,
-          color,
-          ...(filled !== undefined ? { filled } : {}),
-          layer,
-          frame,
-        },
-        { mutating: true, toolName: "draw_ellipse" },
-      ),
+    async ({ x, y, width, height, color, filled, layer, frame }) => {
+      try {
+        const [locked] = await guardColors(router, [color]);
+        return await runBackendTool(
+          router,
+          "draw_ellipse",
+          {
+            x,
+            y,
+            width,
+            height,
+            color: locked ?? color,
+            ...(filled !== undefined ? { filled } : {}),
+            layer,
+            frame,
+          },
+          { mutating: true, toolName: "draw_ellipse" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(
@@ -184,13 +223,19 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         ...layerFrameShape,
       },
     },
-    async ({ x, y, color, layer, frame }) =>
-      runBackendTool(
-        router,
-        "fill_area",
-        { x, y, color, layer, frame },
-        { mutating: true, toolName: "fill_area" },
-      ),
+    async ({ x, y, color, layer, frame }) => {
+      try {
+        const [locked] = await guardColors(router, [color]);
+        return await runBackendTool(
+          router,
+          "fill_area",
+          { x, y, color: locked ?? color, layer, frame },
+          { mutating: true, toolName: "fill_area" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(

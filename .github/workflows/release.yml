@@ -49,7 +49,7 @@ jobs:
           do
             if [ -f "$bin" ]; then
               zipname="${bin%.exe}.zip"
-              zip -r "../../release/${zipname}" "$bin" aseprite-plugin preview aseprite-mcp-bridge.aseprite-extension
+              zip -r "../../release/${zipname}" "$bin" aseprite-plugin preview docs aseprite-mcp-bridge.aseprite-extension
             fi
           done
           cd ../..

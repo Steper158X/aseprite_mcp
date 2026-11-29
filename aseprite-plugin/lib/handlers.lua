@@ -306,7 +306,7 @@ return function(util)
     local w = sprite.width
     local h = sprite.height
     local maxDim = math.max(w, h)
-    local target = tonumber(params.maxSize) or 512
+    local target = tonumber(params.maxSize) or 1024
     if target < 1 then
       error("maxSize must be a positive integer")
     end
@@ -334,6 +334,60 @@ return function(util)
 
     if outW ~= w or outH ~= h then
       img:resize{ width = outW, height = outH, method = "nearest" }
+    end
+
+    if params.grid == true then
+      local step = math.floor(tonumber(scale) or 0)
+      if step >= 2 then
+        local pc = app.pixelColor
+        local mode = sprite.colorMode
+        local indexedMark = nil
+        if mode == ColorMode.INDEXED then
+          local pal = sprite.palettes[1]
+          local size = pal and #pal or 0
+          for i = 0, size - 1 do
+            if i ~= sprite.transparentColor then
+              indexedMark = i
+              break
+            end
+          end
+        end
+        if mode ~= ColorMode.INDEXED or indexedMark ~= nil then
+          local function paint(x, y)
+            if mode == ColorMode.RGB then
+              local pv = img:getPixel(x, y)
+              local a = pc.rgbaA(pv)
+              local r = math.floor(pc.rgbaR(pv) * 0.55)
+              local g = math.floor(pc.rgbaG(pv) * 0.55)
+              local b = math.floor(pc.rgbaB(pv) * 0.55)
+              if a == 0 then
+                r, g, b, a = 48, 48, 58, 255
+              end
+              img:drawPixel(x, y, pc.rgba(r, g, b, a))
+            elseif mode == ColorMode.GRAY then
+              local pv = img:getPixel(x, y)
+              local v = math.floor(pc.grayaV(pv) * 0.55)
+              local a = pc.grayaA(pv)
+              if a == 0 then
+                v, a = 48, 255
+              end
+              img:drawPixel(x, y, pc.graya(v, a))
+            else
+              img:drawPixel(x, y, indexedMark)
+            end
+          end
+          for y = 0, img.height - 1, step do
+            for x = 0, img.width - 1 do
+              paint(x, y)
+            end
+          end
+          for x = 0, img.width - 1, step do
+            for y = 0, img.height - 1 do
+              paint(x, y)
+            end
+          end
+        end
+      end
     end
 
     img:saveAs(params.path)

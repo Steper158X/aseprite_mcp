@@ -11,6 +11,7 @@
   "files": [
     "dist",
     "aseprite-plugin",
+    "docs/rules",
     "README.md",
     "README.th.md"
   ],
