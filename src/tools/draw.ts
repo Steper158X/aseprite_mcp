@@ -5,6 +5,7 @@ import { MAX_RASTER_PIXELS, rasterizePixelArt } from "../raster.ts";
 import { RULES_CORE_NOTE } from "../rules.ts";
 import { hexColorSchema, layerFrameShape, runBackendTool, toolError } from "./common.ts";
 import { guardColors } from "./palette-guard.ts";
+import { clipDraw, resolveScope, scopePayload, scopeShape } from "./scope.ts";
 
 const MAX_PIXELS = MAX_RASTER_PIXELS;
 const MAX_DIM = 4096;
@@ -27,20 +28,25 @@ export function registerDrawTools(server: McpServer, router: Router): void {
           .min(1)
           .max(MAX_PIXELS)
           .describe("List of pixels to draw (max 20000)"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ pixels, layer, frame }) => {
+    async ({ pixels, selection, scopeRect, mask, layer, frame }) => {
       try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
         const colors = await guardColors(
           router,
           pixels.map((pixel) => pixel.color),
         );
-        const locked = pixels.map((pixel, index) => ({ ...pixel, color: colors[index] ?? pixel.color }));
+        const locked = clipDraw(
+          pixels.map((pixel, index) => ({ ...pixel, color: colors[index] ?? pixel.color })),
+          scope,
+        );
         return await runBackendTool(
           router,
           "draw_pixels",
-          { pixels: locked, layer, frame },
+          { pixels: locked, layer, frame, ...scopePayload(scope) },
           { mutating: true, toolName: "draw_pixels" },
         );
       } catch (err) {
@@ -70,10 +76,11 @@ export function registerDrawTools(server: McpServer, router: Router): void {
           .length(1)
           .optional()
           .describe("Character treated as transparent/skipped (default '.')"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ x, y, rows, palette, transparentChar, layer, frame }) => {
+    async ({ x, y, rows, palette, transparentChar, selection, scopeRect, mask, layer, frame }) => {
       try {
         const entries = Object.entries(palette);
         const lockedColors = await guardColors(
@@ -85,11 +92,12 @@ export function registerDrawTools(server: McpServer, router: Router): void {
           const color = lockedColors[index];
           if (color !== undefined) lockedPalette[glyph] = color;
         });
-        const pixels = rasterizePixelArt(x, y, rows, lockedPalette, transparentChar ?? ".");
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
+        const pixels = clipDraw(rasterizePixelArt(x, y, rows, lockedPalette, transparentChar ?? "."), scope);
         return await runBackendTool(
           router,
           "draw_pixels",
-          { pixels, layer, frame },
+          { pixels, layer, frame, ...scopePayload(scope) },
           { mutating: true, toolName: "draw_pixel_art" },
         );
       } catch (err) {
@@ -116,16 +124,21 @@ export function registerDrawTools(server: McpServer, router: Router): void {
           .max(64)
           .optional()
           .describe("Square brush thickness in pixels (default 1)"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ x1, y1, x2, y2, color, size, layer, frame }) => {
+    async ({ x1, y1, x2, y2, color, size, selection, scopeRect, mask, layer, frame }) => {
       try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
         const [locked] = await guardColors(router, [color]);
         return await runBackendTool(
           router,
           "draw_line",
-          { x1, y1, x2, y2, color: locked ?? color, ...(size !== undefined ? { size } : {}), layer, frame },
+          {
+            x1, y1, x2, y2, color: locked ?? color, ...(size !== undefined ? { size } : {}), layer, frame,
+            ...scopePayload(scope),
+          },
           { mutating: true, toolName: "draw_line" },
         );
       } catch (err) {
@@ -146,11 +159,13 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         height: z.number().int().min(1).max(MAX_DIM).describe("Rectangle height in pixels"),
         color: hexColorSchema.describe("Hex color (#RRGGBB or #RRGGBBAA)"),
         filled: z.boolean().optional().describe("Fill interior (default false)"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ x, y, width, height, color, filled, layer, frame }) => {
+    async ({ x, y, width, height, color, filled, selection, scopeRect, mask, layer, frame }) => {
       try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
         const [locked] = await guardColors(router, [color]);
         return await runBackendTool(
           router,
@@ -164,6 +179,7 @@ export function registerDrawTools(server: McpServer, router: Router): void {
             ...(filled !== undefined ? { filled } : {}),
             layer,
             frame,
+            ...scopePayload(scope),
           },
           { mutating: true, toolName: "draw_rect" },
         );
@@ -185,11 +201,13 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         height: z.number().int().min(1).max(MAX_DIM).describe("Bounding box height in pixels"),
         color: hexColorSchema.describe("Hex color (#RRGGBB or #RRGGBBAA)"),
         filled: z.boolean().optional().describe("Fill interior (default false)"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ x, y, width, height, color, filled, layer, frame }) => {
+    async ({ x, y, width, height, color, filled, selection, scopeRect, mask, layer, frame }) => {
       try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
         const [locked] = await guardColors(router, [color]);
         return await runBackendTool(
           router,
@@ -203,6 +221,7 @@ export function registerDrawTools(server: McpServer, router: Router): void {
             ...(filled !== undefined ? { filled } : {}),
             layer,
             frame,
+            ...scopePayload(scope),
           },
           { mutating: true, toolName: "draw_ellipse" },
         );
@@ -221,16 +240,18 @@ export function registerDrawTools(server: McpServer, router: Router): void {
         x: z.number().int().describe("Seed X coordinate (0-based)"),
         y: z.number().int().describe("Seed Y coordinate (0-based)"),
         color: hexColorSchema.describe("Fill hex color (#RRGGBB or #RRGGBBAA)"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ x, y, color, layer, frame }) => {
+    async ({ x, y, color, selection, scopeRect, mask, layer, frame }) => {
       try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
         const [locked] = await guardColors(router, [color]);
         return await runBackendTool(
           router,
           "fill_area",
-          { x, y, color: locked ?? color, layer, frame },
+          { x, y, color: locked ?? color, layer, frame, ...scopePayload(scope) },
           { mutating: true, toolName: "fill_area" },
         );
       } catch (err) {
@@ -254,16 +275,24 @@ export function registerDrawTools(server: McpServer, router: Router): void {
           })
           .optional()
           .describe("Optional 0-based rectangle to clear; omit to clear the whole cel"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ rect, layer, frame }) =>
-      runBackendTool(
-        router,
-        "clear",
-        { ...(rect ? { rect } : {}), layer, frame },
-        { mutating: true, toolName: "clear" },
-      ),
+    async ({ rect, selection, scopeRect, mask, layer, frame }) => {
+      try {
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
+        const clearRect = scope?.rect ?? rect;
+        return await runBackendTool(
+          router,
+          "clear",
+          { ...(clearRect ? { rect: clearRect } : {}), layer, frame, ...scopePayload(scope) },
+          { mutating: true, toolName: "clear" },
+        );
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 
   server.registerTool(

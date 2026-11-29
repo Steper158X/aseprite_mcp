@@ -22,13 +22,13 @@ return function(handlers, util)
     }
   end
 
-  local function stamp(img, cx, cy, size, color, sw, sh)
+  local function stamp(img, cx, cy, size, color, sw, sh, allows)
     local half = math.floor((size - 1) / 2)
     for oy = -half, size - 1 - half do
       for ox = -half, size - 1 - half do
         local x = cx + ox
         local y = cy + oy
-        if x >= 0 and y >= 0 and x < sw and y < sh then
+        if x >= 0 and y >= 0 and x < sw and y < sh and allows(x, y) then
           img:drawPixel(x, y, color)
         end
       end
@@ -44,6 +44,7 @@ return function(handlers, util)
     local size = math.floor(params.size or 1)
     if size < 1 then error("size must be >= 1") end
     return withCanvas(params, "MCP: draw_line", function(img, sprite)
+      local allows = util.allows(params)
       local color = util.pixelValue(sprite, params.color)
       local sw, sh = sprite.width, sprite.height
       local dx = math.abs(x2 - x1)
@@ -53,7 +54,7 @@ return function(handlers, util)
       local err = dx - dy
       local cx, cy = x1, y1
       while true do
-        stamp(img, cx, cy, size, color, sw, sh)
+        stamp(img, cx, cy, size, color, sw, sh, allows)
         if cx == x2 and cy == y2 then break end
         local e2 = 2 * err
         if e2 > -dy then
@@ -77,12 +78,13 @@ return function(handlers, util)
     if w < 1 or h < 1 then error("width and height must be positive") end
     local filled = params.filled == true
     return withCanvas(params, "MCP: draw_rect", function(img, sprite)
+      local allows = util.allows(params)
       local color = util.pixelValue(sprite, params.color)
       local sw, sh = sprite.width, sprite.height
       local x1 = x0 + w - 1
       local y1 = y0 + h - 1
       local function plot(x, y)
-        if x >= 0 and y >= 0 and x < sw and y < sh then
+        if x >= 0 and y >= 0 and x < sw and y < sh and allows(x, y) then
           img:drawPixel(x, y, color)
         end
       end
@@ -118,10 +120,11 @@ return function(handlers, util)
       return handlers.draw_rect(params)
     end
     return withCanvas(params, "MCP: draw_ellipse", function(img, sprite)
+      local allows = util.allows(params)
       local color = util.pixelValue(sprite, params.color)
       local sw, sh = sprite.width, sprite.height
       local function plot(x, y)
-        if x >= 0 and y >= 0 and x < sw and y < sh then
+        if x >= 0 and y >= 0 and x < sw and y < sh and allows(x, y) then
           img:drawPixel(x, y, color)
         end
       end

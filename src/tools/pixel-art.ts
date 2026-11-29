@@ -10,6 +10,7 @@ import { PALETTE_PRESET_NAMES, palettePreset } from "../palette-presets.ts";
 import { asArray } from "../protocol.ts";
 import { MAX_RASTER_PIXELS } from "../raster.ts";
 import { hexColorSchema, jsonOk, layerFrameShape, runBackendTool, toolError } from "./common.ts";
+import { clipDraw, resolveScope, scopePayload, scopeShape } from "./scope.ts";
 import { guardColors } from "./palette-guard.ts";
 
 const MAX_ASCII_CELLS = 128 * 128;
@@ -180,24 +181,29 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
         RULES_CORE_NOTE,
       inputSchema: {
         text: z.string().min(1).max(200000).describe("ASCII grid text from get_ascii"),
+        ...scopeShape,
         ...layerFrameShape,
       },
     },
-    async ({ text, layer, frame }) => {
+    async ({ text, selection, scopeRect, mask, layer, frame }) => {
       try {
         const grid = parseAscii(text);
         if (grid.pixels.length > MAX_RASTER_PIXELS) {
           throw new Error(`ASCII grid has ${grid.pixels.length} pixels (max ${MAX_RASTER_PIXELS}).`);
         }
         const colors = await guardColors(router, grid.pixels.map((pixel) => pixel.color));
-        const pixels = grid.pixels.map((pixel, index) => ({
-          ...pixel,
-          color: colors[index] ?? pixel.color,
-        }));
+        const scope = await resolveScope(router, { selection, scopeRect, mask });
+        const pixels = clipDraw(
+          grid.pixels.map((pixel, index) => ({
+            ...pixel,
+            color: colors[index] ?? pixel.color,
+          })),
+          scope,
+        );
         return await runBackendTool(
           router,
           "draw_pixels",
-          { pixels, layer, frame },
+          { pixels, layer, frame, ...scopePayload(scope) },
           { mutating: true, toolName: "draw_ascii" },
         );
       } catch (err) {
