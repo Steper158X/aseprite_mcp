@@ -102,7 +102,7 @@ export async function startMcpServer(): Promise<void> {
 
   const mcp = new McpServer({
     name: "aseprite-mcp",
-    version: "0.2.1",
+    version: "0.2.2",
   });
 
   registerStatusTools(mcp, router);
