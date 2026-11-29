@@ -2,7 +2,7 @@
   "name": "aseprite-mcp-bridge",
   "displayName": "Aseprite MCP Bridge",
   "description": "Live bridge between an MCP server and Aseprite",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "StepZ",
   "author": {
     "name": "StepZ"

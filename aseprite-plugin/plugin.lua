@@ -1,4 +1,4 @@
-local PLUGIN_VERSION = "0.2.0"
+local PLUGIN_VERSION = "0.2.1"
 local DEFAULT_URL = "ws://127.0.0.1:7777/aseprite"
 local LEGACY_DEFAULT_URL = "ws://127.0.0.1:7531"
 
