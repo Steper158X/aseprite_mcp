@@ -89,9 +89,14 @@ npx -y @steper158x/aseprite_mcp setup --claude
 # Antigravity
 npx -y @steper158x/aseprite_mcp setup --antigravity
 
-# Only print the JSON so you can copy it yourself
+# pi (writes ~/.pi/agent/mcp.json, same mcpServers shape)
+npx -y @steper158x/aseprite_mcp setup --pi
+
+# Any other MCP client: print the JSON and paste it yourself
 npx -y @steper158x/aseprite_mcp setup --print
 ```
+
+Run **one** server on port 7777. A second client (Cursor and pi, or `pi mcp list`) takes the port and the plugin stays disconnected.
 
 Setup installs the Aseprite extension and tries to find Aseprite for you. If the summary says Aseprite was not found, find the program below and run the same command again with:
 
@@ -99,7 +104,7 @@ Setup installs the Aseprite extension and tries to find Aseprite for you. If the
 npx -y @steper158x/aseprite_mcp setup --cursor --aseprite "C:/path/to/Aseprite.exe"
 ```
 
-Use `--claude` or `--antigravity` instead of `--cursor` when that is your app.
+Use `--claude`, `--antigravity`, or `--pi` instead of `--cursor` when that is your app. Other clients use `--print`.
 
 Then **fully quit and reopen Aseprite**.
 
@@ -243,7 +248,7 @@ If `ASEPRITE_PATH` is set correctly, the server can still draw using Aseprite in
 
 Open, save, and export paths stay inside the folder the server was started from. To allow another folder, set `ASEPRITE_MCP_FS_ROOT` to that folder, or to `*` to turn the sandbox off.
 
-If Aseprite was connected and then closes or reloads, auto mode waits briefly and then reports that it is disconnected. It does not keep drawing into a hidden background file. Set `ASEPRITE_MODE=headless` when you want that background file on purpose.
+If Aseprite was connected and then closes or reloads, auto mode waits briefly and then reports that it is disconnected. It does not keep drawing into a hidden background file. Set `ASEPRITE_MODE=headless` when you want that background file on purpose. If the port is already taken, auto mode uses headless and says so in `get_status`.
 
 The bridge can also edit animation tags, resize or crop the canvas, flip and rotate, reorder and duplicate layers, move cels, and change the selection. Tilemaps, slices, the pixel grid, and text layers are not supported.
 
@@ -271,7 +276,7 @@ Each GitHub Release (tags `v*`) includes one zip per system. Node.js is not requ
 aseprite-mcp-windows-x64.exe setup --cursor
 ```
 
-On macOS or Linux, run the matching program name from the table with the same arguments (`setup --cursor`, `--claude`, or `--antigravity`).
+On macOS or Linux, run the matching program name from the table with the same arguments (`setup --cursor`, `--claude`, `--antigravity`, `--pi`, or `--print`).
 
 5. In MCP config, point `"command"` at that executable and leave `"args"` as `[]`.
 
@@ -357,7 +362,16 @@ People who change the code also need [Bun](https://bun.sh/) for unit tests (`npm
 | Headless does nothing | Double-check `ASEPRITE_PATH` points to the real `Aseprite.exe` / `aseprite` binary, not a folder. |
 | Setup wrote the wrong folder | For Cursor, run setup from inside the project folder you have open. Use `--print` first to preview. |
 | `npm run build` fails | Run it from the repository root with Node.js 20+. `npm install` must finish first so the `esbuild` dev dependency is present. |
-| Preview page is blank or says Unauthorized | Start a chat that loads the MCP server, then open the `previewUrl` from `get_status` (it contains the token). |
+| Preview page is blank or says Unauthorized | Start a chat that loads the MCP server, then open the `previewUrl` from `get_status` (it contains the token). The server log prints the page address without the token and names the file that holds it. |
+
+### Disconnected
+
+The bridge dialog says Disconnected when the plugin cannot finish the WebSocket handshake.
+
+1. **One listener on 7777.** `get_status` names the process when it can (`ss -ltnp` or `lsof -nP -iTCP:7777 -sTCP:LISTEN` on macOS/Linux; `netstat -ano -p tcp` on Windows). Stop the extra MCP server. Closing Aseprite does not free the port.
+2. **Token.** The plugin reads `bridge.json` (and the extension's `bridge.local.json`) on every reconnect. If you changed the token or port, restart Aseprite once so it loads the new file. The server log points at the config file and does not print the token.
+3. **Origin.** Aseprite sends `Origin: ws://127.0.0.1:7777`. That loopback origin is accepted. A browser page from another site is not.
+4. **Restart Aseprite** after install, after a token or port change, and after the server has been down long enough that the dialog stayed disconnected.
 
 ---
 
@@ -368,7 +382,7 @@ Add these under the `"env"` block in your MCP config only if you need them:
 | Name | Default | Meaning |
 | --- | --- | --- |
 | `ASEPRITE_PATH` | (empty) | Path to Aseprite for headless drawing |
-| `ASEPRITE_MODE` | `auto` | `auto`, `live`, or `headless`. After the GUI has connected once, `auto` waits for it to return instead of switching to the headless file |
+| `ASEPRITE_MODE` | `auto` | `auto`, `live`, or `headless`. After the GUI has connected once, `auto` waits for it to return instead of switching to the headless file. If this process cannot bind the port, `auto` uses headless and says so |
 | `ASEPRITE_MCP_PORT` | `7777` | Preview and bridge port. Setup stores it so the extension uses the same port |
 | `ASEPRITE_MCP_TOKEN` | generated | Required shared secret. `setup` creates it. The server also creates one on startup if it is missing |
 | `ASEPRITE_MCP_FS_ROOT` | server working directory | Open/save/export must stay inside this folder. `*` or `unrestricted` disables the check |

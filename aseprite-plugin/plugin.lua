@@ -1,4 +1,4 @@
-local PLUGIN_VERSION = "0.2.0"
+local PLUGIN_VERSION = "0.2.1"
 local DEFAULT_URL = "ws://127.0.0.1:7777/aseprite"
 local LEGACY_DEFAULT_URL = "ws://127.0.0.1:7531"
 
@@ -200,7 +200,8 @@ local function readBridgeFile(path)
     return nil
   end
   local ok, parsed = pcall(json.decode, raw)
-  if not ok or type(parsed) ~= "table" then
+  -- Aseprite's json.decode returns userdata, not a Lua table.
+  if not ok or not isTableLike(parsed) then
     return nil
   end
   return parsed
@@ -242,23 +243,56 @@ local function applyBridgeConfig(plugin)
   end
 end
 
-local function connectBridge(plugin)
+local socketGeneration = 0
+local reconnectTimer = nil
+local connectBridge
+
+local function scheduleReconnect(plugin)
+  if manualDisconnect or connected or reconnectTimer then
+    return
+  end
+  if not Timer then
+    connectBridge(plugin)
+    return
+  end
+  reconnectTimer = Timer {
+    interval = 0.5,
+    ontick = function()
+      local timer = reconnectTimer
+      reconnectTimer = nil
+      if timer then
+        pcall(function()
+          timer:stop()
+        end)
+      end
+      if not manualDisconnect and not connected then
+        connectBridge(plugin)
+      end
+    end,
+  }
+  if reconnectTimer.start then
+    reconnectTimer:start()
+  end
+end
+
+connectBridge = function(plugin)
+  socketGeneration = socketGeneration + 1
+  local generation = socketGeneration
   manualDisconnect = false
   disconnectBridge(false)
+  -- Re-read token and port on every attempt. Aseprite's built-in reconnect
+  -- would keep the URL from the previous socket, including a dead token.
   applyBridgeConfig(plugin)
   local url = getBridgeUrl(plugin)
 
-  -- Capture this socket so a stale CLOSE from a replaced connection cannot
-  -- clear `connected` / fight the active socket. Rely on Aseprite WebSocket
-  -- auto-reconnect only (no second reconnect timer).
   local thisWs
   thisWs = WebSocket {
     url = url,
     deflate = false,
-    minreconnectwait = 1,
-    maxreconnectwait = 3,
+    minreconnectwait = 86400,
+    maxreconnectwait = 86400,
     onreceive = function(mt, data)
-      if ws ~= thisWs then
+      if generation ~= socketGeneration or ws ~= thisWs then
         return
       end
       if mt == WebSocketMessageType.OPEN then
@@ -290,6 +324,9 @@ local function connectBridge(plugin)
       elseif mt == WebSocketMessageType.CLOSE then
         connected = false
         updateDialog()
+        if not manualDisconnect then
+          scheduleReconnect(plugin)
+        end
       end
     end,
   }

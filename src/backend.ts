@@ -174,8 +174,12 @@ export class Router {
       );
     }
 
-    // auto: a port conflict or a dropped GUI session must not silently edit the headless temp file.
-    if (conflict) throw new Error(conflict);
+    // A taken port means this process cannot reach the GUI. Use headless and say so.
+    // A GUI that connected and then blinked is different: do not switch documents.
+    if (conflict) {
+      if (this.headless?.isAvailable()) return this.headless;
+      throw new Error(conflict);
+    }
     if (this.live.isAvailable()) return this.live;
     if (this.bridge.everConnected) {
       throw new Error(notConnectedMessage(this.bridge.port));
@@ -191,7 +195,7 @@ export class Router {
     method: string,
     params: Record<string, unknown> = {},
     opts?: { mutating?: boolean; toolName?: string },
-  ): Promise<{ mode: BackendKind; result: T }> {
+  ): Promise<{ mode: BackendKind; result: T; note: string | null }> {
     await this.bridge.ensureListening();
     await this.waitForLiveIfNeeded();
     const backend = this.resolveBackend();
@@ -213,7 +217,7 @@ export class Router {
       }
     }
 
-    return { mode: backend.kind, result };
+    return { mode: backend.kind, result, note: this.sessionNote() };
   }
 
   async render(opts?: {
@@ -255,6 +259,44 @@ export class Router {
       hello: bridgeStatus.hello,
       headlessAvailable,
       portConflict: bridgeStatus.portConflict,
+      note: this.sessionNote(),
     };
+  }
+
+  /** Same backend decision as get_status. No backend means no sprite, not a different one. */
+  async ping(): Promise<{ mode: BackendKind | "none"; body: Record<string, unknown> }> {
+    const status = await this.getStatus();
+    if (!status.activeBackend) {
+      return {
+        mode: "none",
+        body: {
+          pong: false,
+          hasActiveSprite: false,
+          activeBackend: null,
+          connected: status.connected,
+          portConflict: status.portConflict,
+          note: status.note,
+        },
+      };
+    }
+    const { mode, result, note } = await this.call("ping");
+    const body: Record<string, unknown> =
+      result && typeof result === "object" && !Array.isArray(result)
+        ? { ...(result as Record<string, unknown>) }
+        : { result };
+    body.activeBackend = mode;
+    body.connected = status.connected;
+    body.portConflict = status.portConflict;
+    body.note = note;
+    return { mode, body };
+  }
+
+  private sessionNote(): string | null {
+    const conflict = this.bridge.portConflict;
+    if (!conflict) return null;
+    if (this.getModeSetting() === "auto" && this.headless?.isAvailable()) {
+      return `GUI port is taken, so auto mode is using headless. ${conflict}`;
+    }
+    return conflict;
   }
 }

@@ -48,6 +48,11 @@ export function previewUrl(port: number, token: string | null): string {
   return url.toString();
 }
 
+/** Stderr line. The token stays in the config file; the browser open path uses previewUrl. */
+export function startupMessage(port: number, configPath: string): string {
+  return `[aseprite-mcp] MCP server ready (ws://127.0.0.1:${port}/aseprite, preview http://127.0.0.1:${port}/). Token is in ${configPath}.`;
+}
+
 function readConfigFile(path: string): Partial<BridgeLocalConfig> | null {
   if (!existsSync(path)) return null;
   try {

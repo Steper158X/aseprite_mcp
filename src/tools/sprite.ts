@@ -124,19 +124,26 @@ export function registerSpriteTools(server: McpServer, router: Router): void {
     "save_sprite",
     {
       description:
-        "Save the active sprite to disk (or export a copy when using a non-.aseprite extension like .png or .gif). Omit path to save back to its existing file.",
+        "Save the active sprite, or export a copy. png/jpg/bmp/tga write one frame and leave the document filename alone. gif/webp write every frame unless frame is set. No save dialogs.",
       inputSchema: {
         path: z
           .string()
           .min(1)
           .optional()
           .describe("Optional destination path (.aseprite, .png, .gif, etc.)"),
+        frame: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe("1-based frame to export. Omit for the active frame, or every frame of a gif/webp."),
       },
     },
-    async ({ path }) => {
+    async ({ path, frame }) => {
       try {
-        const params =
-          path !== undefined ? { path: assertPathAllowed(path) } : {};
+        const params: Record<string, unknown> = {};
+        if (path !== undefined) params.path = assertPathAllowed(path);
+        if (frame !== undefined) params.frame = frame;
         return await runBackendTool(router, "save_sprite", params, {
           mutating: true,
           toolName: "save_sprite",

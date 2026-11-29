@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { tokenMatches } from "./bridge-config.ts";
+import { describePortOwner, formatPortConflict } from "./process-utils.ts";
 import { getBridgeToken } from "./protocol.ts";
 import type { AppWebSocket } from "./ws-types.ts";
 
@@ -57,7 +58,7 @@ function headerValue(value: string | string[] | undefined): string | undefined {
   return value;
 }
 
-/** Missing Origin is allowed (Aseprite's client). A browser Origin must be this localhost port. */
+/** Missing Origin is allowed. Loopback http(s) and ws(s) origins are allowed. Other sites are not. */
 export function originAllowed(origin: string | undefined, port: number): boolean {
   if (!origin) return true;
   let url: URL;
@@ -66,7 +67,14 @@ export function originAllowed(origin: string | undefined, port: number): boolean
   } catch {
     return false;
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (
+    url.protocol !== "http:" &&
+    url.protocol !== "https:" &&
+    url.protocol !== "ws:" &&
+    url.protocol !== "wss:"
+  ) {
+    return false;
+  }
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") return false;
   if (url.port && Number(url.port) !== port) return false;
@@ -218,7 +226,7 @@ export async function startHttpServer(options: StartHttpServerOptions): Promise<
         : "";
 
     if (code === "EADDRINUSE" || /EADDRINUSE|in use|listen/i.test(msg)) {
-      const conflict = `Port 127.0.0.1:${port} is already in use (another node aseprite-mcp / dist/bin.js process is likely listening). Refresh or stop the other MCP server in Cursor, kill the orphan node process, or set ASEPRITE_MCP_PORT. Closing Aseprite alone does not free this port. (${msg})`;
+      const conflict = formatPortConflict(port, msg, describePortOwner(port));
       console.error(`[aseprite-mcp] ${conflict}`);
       bridge.setListeningPort(port);
       bridge.setPortConflict(conflict);

@@ -31,9 +31,22 @@ Environment:
 `);
 }
 
+function helpRequested(argv: string[]): boolean {
+  return argv.some((arg) => arg === "--help" || arg === "-h");
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const cmd = argv[0];
+
+  if (cmd === "help" || helpRequested(argv)) {
+    if (cmd === "setup") {
+      await runSetupCli(argv.slice(1));
+      return;
+    }
+    printHelp();
+    return;
+  }
 
   if (!cmd || cmd === "serve") {
     await startMcpServer();
@@ -52,11 +65,6 @@ async function main(): Promise<void> {
 
   if (cmd === "package-plugin") {
     runPackagePluginCli();
-    return;
-  }
-
-  if (cmd === "help" || cmd === "--help" || cmd === "-h") {
-    printHelp();
     return;
   }
 

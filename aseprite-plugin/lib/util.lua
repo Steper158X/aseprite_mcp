@@ -305,6 +305,16 @@ function util.parseAniDir(name)
   error("Invalid aniDir: " .. tostring(name) .. " (expected forward, reverse, or pingpong)")
 end
 
+function util.frameNumber(frame)
+  if type(frame) == "number" then
+    return math.floor(frame)
+  end
+  if util.isTableLike(frame) and type(frame.frameNumber) == "number" then
+    return math.floor(frame.frameNumber)
+  end
+  return nil
+end
+
 function util.serializeTags(sprite)
   local tags = {}
   if not sprite.tags then
@@ -313,8 +323,8 @@ function util.serializeTags(sprite)
   for _, tag in ipairs(sprite.tags) do
     table.insert(tags, {
       name = tag.name,
-      fromFrame = tag.fromFrame,
-      toFrame = tag.toFrame,
+      fromFrame = util.frameNumber(tag.fromFrame),
+      toFrame = util.frameNumber(tag.toFrame),
       aniDir = util.aniDirName(tag.aniDir),
       repeats = tag.repeats,
     })

@@ -54,13 +54,13 @@ Run these checks yourself when possible. Ask the user only for what you cannot d
 | npx | `npx --version` |
 | This repo open? | A folder whose `package.json` `name` is `@steper158x/aseprite_mcp` |
 | Aseprite | `npx -y @steper158x/aseprite_mcp setup --print`, or the paths in §4 |
-| AI client | Ask once if unclear: **Cursor**, **Claude Desktop**, or **Antigravity** |
+| AI client | Ask once if unclear: **Cursor**, **Claude Desktop**, **Antigravity**, or **pi** |
 
 ### 2.2 Ask the user (only if needed)
 
 Ask **at most one short question at a time**, for example:
 
-- “คุณใช้แอปไหนคุยกับ AI อยู่คะ/ครับ — Cursor, Claude Desktop, หรือ Antigravity?”
+- “คุณใช้แอปไหนคุยกับ AI อยู่คะ/ครับ — Cursor, Claude Desktop, Antigravity, หรือ pi?”
 - “ลง Aseprite ไว้แล้วหรือยัง (Steam หรือซื้อตรงก็ได้)?”
 
 Do **not** ask for Node.js, Git, or paths if you can check them.
@@ -72,7 +72,7 @@ Do **not** ask for Node.js, Git, or paths if you can check them.
 | No Aseprite | Stop. Explain they need a licensed Aseprite install first. Link: https://www.aseprite.org/ — do not continue past plugin install. |
 | Node &lt; 20 or missing, and they can install it | Guide them to https://nodejs.org/ **LTS**. After install, open a **new** terminal and re-check `node --version`. On Windows, suggest reboot once if `node` is still missing. |
 | Node missing and they cannot install it | Switch to the release zip in §8. |
-| No AI MCP client | Explain they need Cursor, Claude Desktop, or Antigravity. Pause until they pick one. |
+| No AI MCP client | Explain they need an MCP client (Cursor, Claude Desktop, Antigravity, pi, or another app that reads `mcpServers`). Pause until they pick one. |
 
 ---
 
@@ -87,7 +87,7 @@ Use this for almost everyone. The package `@steper158x/aseprite_mcp` is publishe
 npx -y @steper158x/aseprite_mcp setup --cursor
 ```
 
-Use `--claude` or `--antigravity` instead of `--cursor` to match their app. Add `--print` first if you want to show the JSON before writing.
+Use `--claude`, `--antigravity`, or `--pi` (`~/.pi/agent/mcp.json`, same `mcpServers` shape) to match their app. For any other client, `setup` with no flag (or `--print`) prints the JSON server entry and writes nothing. Run only one server on port 7777. A second one (Cursor and pi, or `pi mcp list`) leaves Aseprite disconnected.
 
 3. Read the setup summary. If Aseprite was not found, pass the real executable:
 
@@ -253,7 +253,7 @@ The release workflow (tags `v*`) publishes:
 
 1. Download the matching zip from the latest GitHub Release.
 2. Extract to a permanent folder. Keep `aseprite-plugin` and `preview` beside the binary.
-3. Run `<binary> setup --cursor` (or `--claude` / `--antigravity`).
+3. Run `<binary> setup --cursor` (or `--claude` / `--antigravity` / `--pi`). Other clients: `setup --print` and paste the JSON.
 4. MCP `command` = full path to that binary, `args` = `[]`.
 
 ---
@@ -264,12 +264,20 @@ The release workflow (tags `v*`) publishes:
 | --- | --- |
 | `node` or `npx` not found | Reinstall Node LTS → new terminal → on Windows reboot once. If they cannot install Node, use §8. |
 | MCP server won’t start | For npm: `"command"` is `npx` and args are `["-y", "@steper158x/aseprite_mcp"]`. For a local build: `dist/bin.js` path is absolute. Reopen the AI app. |
-| Extension missing / Disconnected | Preferences → Extensions → enable bridge → restart Aseprite → File → MCP Bridge… → Connect while AI app is open |
+| Extension missing / Disconnected | See **Disconnected** below. Also: Preferences → Extensions → enable bridge → restart Aseprite → File → MCP Bridge… → Connect while the AI app is open |
 | Port 7777 in use / connect fails after refresh | Almost always **two** `aseprite` MCP entries (project `.cursor/mcp.json` **and** `~/.cursor/mcp.json`) or an orphan Node process. Fix: `npx -y @steper158x/aseprite_mcp setup --cursor` (clears the duplicate), kill orphans, then refresh MCP once. Do **not** keep `aseprite` in both Cursor configs. Last resort: `ASEPRITE_MCP_PORT=7778` in MCP `env`, run setup again so the bridge file matches, then restart Aseprite. The extension reads the port and token from that file. |
 | `get_status` still says port in use after closing Aseprite | Closing Aseprite does **not** free 7777 (the MCP Node process owns it). Refresh the aseprite MCP server or kill the orphan process. |
 | Headless does nothing | Fix `ASEPRITE_PATH` to the **executable**, not a folder |
 | Preview blank or Unauthorized | Start a chat that loads MCP, then open `previewUrl` from `get_status` (token is in the query string). |
 | `npm install` / `npm run build` fails | You are on the source path (§7). Stay in the repo root; Node ≥ 20; let `npm install` finish so `esbuild` is installed. |
+
+### Disconnected
+
+Only one process may listen on port 7777. `get_status` names the owner when the OS tools can (`ss` / `lsof` / `netstat`). Stop the extra MCP server (Cursor, pi, or a `pi mcp list` child). Closing Aseprite does not free the port.
+
+The plugin re-reads the token from `bridge.json` on every reconnect. After a token or port change, restart Aseprite once. The server log prints `http://127.0.0.1:7777/` and the config path. It does not print the token.
+
+Aseprite’s WebSocket sends `Origin: ws://127.0.0.1:<port>`. That loopback origin is accepted. Restart Aseprite if the dialog stayed disconnected through a server restart.
 
 Always copy the real error text into your reasoning. Propose **one** fix, verify, then continue.
 
@@ -311,7 +319,7 @@ After success, give **3–5 example prompts** only (from the README), not anothe
 
 | Command | When |
 | --- | --- |
-| `npx -y @steper158x/aseprite_mcp setup --cursor` | Default install (also `--claude`, `--antigravity`, `--print`) |
+| `npx -y @steper158x/aseprite_mcp setup --cursor` | Default install (also `--claude`, `--antigravity`, `--pi`, `--print`) |
 | `npx -y @steper158x/aseprite_mcp setup --cursor --aseprite "<path>"` | Default install with an explicit Aseprite executable |
 | `npm install` | Source checkout only |
 | `npm run build` | Source checkout only. Node 20+. Same as `bun run build` |

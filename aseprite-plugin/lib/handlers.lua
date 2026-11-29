@@ -426,21 +426,58 @@ return function(util)
     end
     local ext = app.fs.fileExtension(targetPath):lower()
     local isAse = (ext == "aseprite" or ext == "ase")
-    if (params and params.copyOnly) or not isAse then
-      local ok = sprite:saveCopyAs(targetPath)
-      if not ok and not app.fs.isFile(targetPath) then
-        error("Failed to save copy to: " .. targetPath)
-      end
-    else
-      local ok = sprite:saveAs(targetPath)
-      if not ok and not app.fs.isFile(targetPath) then
-        error("Failed to save sprite to: " .. targetPath)
+    local copyOnly = params and params.copyOnly
+    local previousName = sprite.filename
+    local frameNumber = params and params.frame or nil
+    if frameNumber ~= nil and type(frameNumber) ~= "number" then
+      error("frame must be a 1-based frame number")
+    end
+
+    local function restoreName()
+      if sprite.filename ~= previousName then
+        sprite.filename = previousName
       end
     end
-    return {
-      path = targetPath,
-      saved = true,
-    }
+
+    local function wrote(path)
+      return app.fs.isFile(path)
+    end
+
+    -- Saving the aseprite document itself is allowed to rename it.
+    if isAse and not copyOnly then
+      local ok = sprite:saveAs(targetPath)
+      if not ok and not wrote(targetPath) then
+        error("Failed to save sprite to: " .. targetPath)
+      end
+      return { path = targetPath, saved = true, frames = "document" }
+    end
+
+    -- One raster frame never asks about tags and never renames the document.
+    local singleFrame = ext == "png" or ext == "jpg" or ext == "jpeg" or ext == "bmp" or ext == "tga" or frameNumber ~= nil
+    if singleFrame and not isAse then
+      local index = frameNumber and math.floor(frameNumber) or (app.activeFrame and app.activeFrame.frameNumber) or 1
+      if index < 1 or index > #sprite.frames then
+        error("frame out of range: " .. tostring(index))
+      end
+      local img = Image(sprite.spec)
+      img:drawSprite(sprite, index)
+      local ok = img:saveAs(targetPath)
+      restoreName()
+      if not ok and not wrote(targetPath) then
+        error("Failed to export frame to: " .. targetPath)
+      end
+      return { path = targetPath, saved = true, frames = "single", frame = index }
+    end
+
+    if not app.command or not app.command.SaveFileCopyAs then
+      error("This Aseprite build cannot export without a dialog")
+    end
+    app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
+    restoreName()
+    if not wrote(targetPath) then
+      error("Failed to export to: " .. targetPath)
+    end
+    return { path = targetPath, saved = true, frames = "all" }
   end
 
   function handlers.add_layer(params)

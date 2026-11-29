@@ -1,7 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { LiveBackend, Router } from "./backend.ts";
-import { loadOrCreateBridgeConfig, previewUrl, resolveListenPort } from "./bridge-config.ts";
+import {
+  bridgeConfigPath,
+  loadOrCreateBridgeConfig,
+  previewUrl,
+  resolveListenPort,
+  startupMessage,
+} from "./bridge-config.ts";
 import { Bridge } from "./bridge.ts";
 import { HeadlessBackend } from "./headless.ts";
 import { PreviewHub } from "./preview.ts";
@@ -87,7 +93,7 @@ export async function startMcpServer(): Promise<void> {
 
   const mcp = new McpServer({
     name: "aseprite-mcp",
-    version: "0.2.0",
+    version: "0.2.1",
   });
 
   registerStatusTools(mcp, router);
@@ -124,13 +130,10 @@ export async function startMcpServer(): Promise<void> {
   };
 
   await mcp.connect(transport);
-  const pageUrl = previewUrl(bridge.port, bridge.token);
-  console.error(
-    `[aseprite-mcp] MCP server ready (ws://127.0.0.1:${bridge.port}/aseprite, preview ${pageUrl})`,
-  );
+  console.error(startupMessage(bridge.port, bridgeConfigPath()));
 
   if (process.env.ASEPRITE_MCP_OPEN_PREVIEW === "1" && !bridge.portConflict) {
-    openUrlInBrowser(pageUrl);
+    openUrlInBrowser(previewUrl(bridge.port, bridge.token));
   }
 }
 
