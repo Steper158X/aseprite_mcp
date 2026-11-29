@@ -17,7 +17,23 @@ export interface RenderedPreview {
   spriteHeight?: number;
   scale?: number;
   frame?: number;
+  cropX?: number;
+  cropY?: number;
+  cropWidth?: number;
+  cropHeight?: number;
 }
+
+export type RenderRequest = {
+  frame?: number;
+  scale?: number;
+  maxSize?: number;
+  grid?: boolean;
+  layer?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+};
 
 export interface PreviewFrameEvent extends RenderedPreview {
   mode: BackendKind;
@@ -33,12 +49,7 @@ export interface Backend {
     params?: Record<string, unknown>,
     opts?: { mutating?: boolean },
   ): Promise<T>;
-  render(opts?: {
-    frame?: number;
-    scale?: number;
-    maxSize?: number;
-    layer?: string;
-  }): Promise<RenderedPreview | null>;
+  render(opts?: RenderRequest): Promise<RenderedPreview | null>;
 }
 
 export function getWorkdir(): string {
@@ -73,13 +84,7 @@ export class LiveBackend implements Backend {
     return this.bridge.call<T>(method, gated.params);
   }
 
-  async render(opts?: {
-    frame?: number;
-    scale?: number;
-    maxSize?: number;
-    grid?: boolean;
-    layer?: string;
-  }): Promise<RenderedPreview | null> {
+  async render(opts?: RenderRequest): Promise<RenderedPreview | null> {
     mkdirSync(this.workdir, { recursive: true });
     const outPath = join(this.workdir, `live-preview-${Date.now()}-${this.seq++}.png`);
 
@@ -90,6 +95,10 @@ export class LiveBackend implements Backend {
       if (opts?.maxSize !== undefined) params.maxSize = opts.maxSize;
       if (opts?.grid) params.grid = true;
       if (opts?.layer !== undefined) params.layer = opts.layer;
+      if (opts?.x !== undefined) params.x = opts.x;
+      if (opts?.y !== undefined) params.y = opts.y;
+      if (opts?.width !== undefined) params.width = opts.width;
+      if (opts?.height !== undefined) params.height = opts.height;
 
       const meta = await this.bridge.call<{
         width: number;
@@ -98,6 +107,10 @@ export class LiveBackend implements Backend {
         spriteHeight?: number;
         scale?: number;
         frame?: number;
+        cropX?: number;
+        cropY?: number;
+        cropWidth?: number;
+        cropHeight?: number;
       }>("render_preview", params);
 
       const png = await readFileBytes(outPath);
@@ -109,6 +122,10 @@ export class LiveBackend implements Backend {
         spriteHeight: meta.spriteHeight,
         scale: meta.scale,
         frame: meta.frame,
+        cropX: meta.cropX,
+        cropY: meta.cropY,
+        cropWidth: meta.cropWidth,
+        cropHeight: meta.cropHeight,
       };
     } finally {
       rmSync(outPath, { force: true });
@@ -222,13 +239,7 @@ export class Router {
     return { mode: backend.kind, result, note: this.sessionNote() };
   }
 
-  async render(opts?: {
-    frame?: number;
-    scale?: number;
-    maxSize?: number;
-    grid?: boolean;
-    layer?: string;
-  }): Promise<{ mode: BackendKind } & RenderedPreview> {
+  async render(opts?: RenderRequest): Promise<{ mode: BackendKind } & RenderedPreview> {
     await this.bridge.ensureListening();
     await this.waitForLiveIfNeeded();
     const backend = this.resolveBackend();

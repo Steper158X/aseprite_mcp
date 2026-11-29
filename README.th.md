@@ -251,7 +251,7 @@ setup จะเขียนรายการชื่อ `"aseprite"` หน้
 
 ## พิกเซลอาร์ต
 
-`get_screenshot` ขยายภาพแบบ nearest-neighbor ให้ด้านยาวใกล้ 1024px สไปรต์เล็กจึงคม ไม่เบลอ ส่ง `grid: true` เพื่อวาดตาราง 1 พิกเซลบนภาพพรีวิว ไฟล์สไปรต์ไม่ถูกแก้
+`get_screenshot` ขยายภาพแบบ nearest-neighbor ให้ด้านยาวใกล้ 1024px สไปรต์เล็กจึงคม ไม่เบลอ ส่ง `rect` เพื่อตัดส่วนหนึ่งแล้วซูมให้เต็มขนาดนั้น ไม่ส่ง `rect` คือย่อทั้งภาพให้พอดี ส่ง `grid: true` เพื่อวาดตาราง 1 พิกเซลบนภาพพรีวิว ไฟล์สไปรต์ไม่ถูกแก้
 
 `get_ascii` พิมพ์เลเยอร์หรือสี่เหลี่ยมเป็นตารางตัวอักษร `draw_ascii` วาดข้อความชุดเดียวกันกลับไป โดย `.` คือพิกเซลโปร่งใส แก้ได้ทีละตัวอักษรที่ผิด
 
@@ -264,9 +264,13 @@ origin 0 0
 00
 ```
 
+`get_ascii` และ `validate_sprite` รับ `rect` จึงอ่านฉาก 320×180 ได้ทีละช่วง `validate_sprite` ที่ส่ง `tileable` ตรวจว่าขอบตรงข้ามตรงกัน `scene: true` ยกงบสีเป็นอย่างน้อย 32 และถือพิกเซลหลุดกับแถบสีเป็นโน้ต
+
 `apply_palette_preset` ใส่พาเลต `pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5` หรือ `ink-4` `palette_lock` ตั้งเป็น `reject` หรือ `snap` เมื่อสีที่วาดไม่อยู่ในพาเลต `palette_ramp` สร้างแรมป์ที่เลื่อนฮิว `palette_analyze` นับสี แล้วรายงานแรมป์ สีที่ใกล้กันเกินไป และคอนทราสต์ที่อ่อน `validate_sprite` คืนปัญหาพร้อมพิกัด `recolor_shade` เลื่อนสีในพื้นที่ไปตามแรมป์ `snap_to_palette` จับทุกพิกเซลไปสีพาเลตที่ใกล้สุด
 
-กติกาพิกเซลอาร์ตอยู่ใน `docs/rules/` เซิร์ฟเวอร์เปิดเป็น `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique` และพรอมต์ `pixel-art-workflow` กับ `pixel-art-critique` ไฟล์ `docs/rules/sources.md` เป็นรายการอ่านของผู้ดูแล และไม่ถูกเสิร์ฟ
+`scene_layers` สร้าง `bg-far`, `bg-mid`, `fg` และ `fx` ในครั้งเดียว `generate_particles` วาดลูปที่กำหนดด้วย seed ของฝน หิมะ ใบไม้ ไฟ ควัน ประกาย หิ่งห้อย หรือฝุ่น (หรือ glyph ที่กำหนดเอง) ลงเลเยอร์ใหม่ อนุภาคใกล้ตัวใหญ่และเร็วกว่า เฟรมสุดท้ายต่อกับเฟรมแรก และพิกเซลทึบถ้าไม่ได้ขอให้โปร่ง
+
+กติกาพิกเซลอาร์ตอยู่ใน `docs/rules/` เซิร์ฟเวอร์เปิดเป็น `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, `rules://effects` และพรอมต์ `pixel-art-workflow`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, `pixel-art-effects` ไฟล์ landscape, hi-detail และ effects ยังเป็นที่ว่างรอข้อความกติกา ไฟล์ `docs/rules/sources.md` เป็นรายการอ่านของผู้ดูแล และไม่ถูกเสิร์ฟ
 
 ใช้ที่อยู่โฟลเดอร์ที่มีอยู่จริงบนเครื่องคุณ
 

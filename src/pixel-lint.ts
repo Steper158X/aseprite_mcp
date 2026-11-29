@@ -371,6 +371,40 @@ export function lintFrames(frames: readonly SpriteFrame[], tags: readonly Sprite
   return issues;
 }
 
+function tileSeams(
+  rows: readonly (readonly string[])[],
+  originX: number,
+  originY: number,
+): LintIssue[] {
+  const height = rows.length;
+  const width = rows[0]?.length ?? 0;
+  if (width < 2 || height < 2) return [];
+  const seamX: Point[] = [];
+  const seamY: Point[] = [];
+  for (let y = 0; y < height; y++) {
+    if (rows[y]?.[0] !== rows[y]?.[width - 1]) seamX.push({ x: originX, y: originY + y });
+  }
+  for (let x = 0; x < width; x++) {
+    if (rows[0]?.[x] !== rows[height - 1]?.[x]) seamY.push({ x: originX + x, y: originY });
+  }
+  const issues: LintIssue[] = [];
+  const add = (type: string, points: Point[], hint: string) => {
+    if (points.length === 0) return;
+    const capped = capPixels(points);
+    issues.push({
+      type,
+      severity: "warn",
+      hint: hintWithExtra(hint, capped.extra),
+      x: capped.x,
+      y: capped.y,
+      pixels: capped.pixels,
+    });
+  };
+  add("tile-seam-x", seamX, "Make the left and right edge pixels match so the image tiles horizontally");
+  add("tile-seam-y", seamY, "Make the top and bottom edge pixels match so the image tiles vertically");
+  return issues;
+}
+
 export function lintSprite(input: {
   rows: readonly (readonly string[])[];
   originX?: number;
@@ -378,6 +412,10 @@ export function lintSprite(input: {
   palette?: readonly string[];
   frames?: readonly SpriteFrame[];
   tags?: readonly SpriteTag[];
+  /** Opposite edges must match so the image can tile. */
+  tileable?: boolean;
+  /** Looser color budget. Orphans and banding are notes. */
+  scene?: boolean;
 }): LintIssue[] {
   const originX = input.originX ?? 0;
   const originY = input.originY ?? 0;
@@ -386,6 +424,17 @@ export function lintSprite(input: {
   const width = rows[0]?.length ?? 0;
   const issues: LintIssue[] = [];
   const palette = input.palette ?? [];
+  const paletteNorm: string[] = [];
+  const paletteSet = new Set<string>();
+  for (const color of palette) {
+    try {
+      const hex = normalizeHex(color);
+      paletteNorm.push(hex);
+      paletteSet.add(hex);
+    } catch {
+      // Skip a palette entry that is not hex. The rest of the lint still runs.
+    }
+  }
 
   const offPalette: Point[] = [];
   const orphans: Point[] = [];
@@ -419,9 +468,11 @@ export function lintSprite(input: {
       }
       if (alpha < 255) semi.push({ x: originX + x, y: originY + y });
       if (!seen.has(color)) seen.set(color, { x: originX + x, y: originY + y });
-      const nearest = palette.length > 0 ? nearestPaletteColor(color, palette) : null;
-      if (nearest && nearest.distance > PALETTE_MATCH_DISTANCE) {
-        offPalette.push({ x: originX + x, y: originY + y });
+      if (paletteSet.size > 0 && !paletteSet.has(color)) {
+        const nearest = nearestPaletteColor(color, paletteNorm);
+        if (nearest && nearest.distance > PALETTE_MATCH_DISTANCE) {
+          offPalette.push({ x: originX + x, y: originY + y });
+        }
       }
       let neighbors = 0;
       for (let dy = -1; dy <= 1; dy++) {
@@ -465,13 +516,25 @@ export function lintSprite(input: {
   };
 
   addPoints("off-palette", "warn", offPalette, "Snap the pixel to the nearest palette color");
-  addPoints("orphan", "warn", orphans, "Erase the stray pixel or connect it to the same color");
+  addPoints(
+    "orphan",
+    input.scene ? "info" : "warn",
+    orphans,
+    "Erase the stray pixel or connect it to the same color",
+  );
   addPoints("doubled-outline", "warn", doubled, "Thin the outline to one pixel");
   addPoints("broken-outline", "warn", broken, "Close the 1px gap in the outline");
   addPoints("semi-transparent", "warn", semi, "Use a fully opaque or fully transparent pixel");
 
-  issues.push(...collectBanding(rows, originX, originY, "row"));
-  issues.push(...collectBanding(rows, originX, originY, "column"));
+  const bands = [
+    ...collectBanding(rows, originX, originY, "row"),
+    ...collectBanding(rows, originX, originY, "column"),
+  ];
+  if (input.scene) {
+    for (const issue of bands) issue.severity = "info";
+  }
+  issues.push(...bands);
+  if (input.tileable) issues.push(...tileSeams(rows, originX, originY));
 
   const bottom: Point[] = [];
   const right: Point[] = [];
@@ -488,7 +551,8 @@ export function lintSprite(input: {
   issues.push(...jaggyIssues(edgeRuns(bottom, "x")));
   issues.push(...jaggyIssues(edgeRuns(right, "y")));
 
-  const limit = Math.max(4, Math.ceil(Math.sqrt(width * height) / 2));
+  const spriteLimit = Math.max(4, Math.ceil(Math.sqrt(width * height) / 2));
+  const limit = input.scene ? Math.max(32, spriteLimit) : spriteLimit;
   if (seen.size > limit) {
     const extra = [...seen.entries()][limit];
     issues.push({

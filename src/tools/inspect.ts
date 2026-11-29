@@ -10,8 +10,17 @@ export function registerInspectTools(server: McpServer, router: Router): void {
     "get_screenshot",
     {
       description:
-        `Render the active sprite (or one layer) with nearest-neighbor scaling so pixels stay crisp. The long side is scaled toward maxSize (default 1024): smaller sprites are scaled up, larger ones down. Pass grid to draw a 1px lattice on the preview image only. ${RULES_CORE_NOTE}`,
+        `Render the active sprite (or one layer) with nearest-neighbor scaling so pixels stay crisp. Pass rect to crop first and then scale that region toward maxSize, which zooms a piece of a large scene. Omit rect to fit the whole sprite. The long side is scaled toward maxSize (default 1024): smaller images are scaled up, larger ones down. Pass grid to draw a 1px lattice on the preview image only. ${RULES_CORE_NOTE}`,
       inputSchema: {
+        rect: z
+          .object({
+            x: z.number().int().min(0).describe("Crop left, 0-based"),
+            y: z.number().int().min(0).describe("Crop top, 0-based"),
+            width: z.number().int().min(1).describe("Crop width in pixels"),
+            height: z.number().int().min(1).describe("Crop height in pixels"),
+          })
+          .optional()
+          .describe("Crop to this rectangle before scaling so the region fills maxSize. Omit to fit the whole sprite."),
         frame: z
           .number()
           .int()
@@ -43,13 +52,14 @@ export function registerInspectTools(server: McpServer, router: Router): void {
           .describe("Render only this layer (name or Group/Name path). Omit for the flattened sprite."),
       },
     },
-    async ({ frame, scale, maxSize, grid, layer }) => {
+    async ({ rect, frame, scale, maxSize, grid, layer }) => {
       try {
         const rendered = await router.render({
           frame,
           scale,
           maxSize: maxSize ?? 1024,
           ...(grid ? { grid: true } : {}),
+          ...(rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : {}),
           layer,
         });
         return {
@@ -70,6 +80,14 @@ export function registerInspectTools(server: McpServer, router: Router): void {
                 scale: rendered.scale,
                 frame: rendered.frame,
                 grid: grid === true,
+                ...(rendered.cropX !== undefined
+                  ? {
+                      cropX: rendered.cropX,
+                      cropY: rendered.cropY,
+                      cropWidth: rendered.cropWidth,
+                      cropHeight: rendered.cropHeight,
+                    }
+                  : {}),
               }),
             },
           ],

@@ -10,8 +10,10 @@ Read `rules://core` before drawing. Animation is `rules://animation`. Critique i
 | Palette | `apply_palette_preset` (`pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5`, `ink-4`), `palette_ramp`, `palette_lock` (`off`, `reject`, `snap`), `palette_analyze`, `set_palette`, `get_palette`, `set_palette_color` |
 | Layers | `add_layer`, `set_layer_props` (visibility/opacity), `duplicate_layer` |
 | Drawing | `draw_ascii` (paints a `get_ascii` grid; `.` erases), `draw_pixel_art`, `draw_pixels`, `draw_line`, `draw_rect`, `draw_ellipse`, `fill_area`, `recolor_shade`, `snap_to_palette`, `clear`, `undo`/`redo` |
-| Looking | `get_screenshot` (nearest-neighbor, default long side 1024, optional `grid`), `get_ascii`, `get_pixels` (raw hex, max 256x256) |
-| Check | `validate_sprite` (off-palette, orphans, outlines, banding, jaggies, alpha, color count, tags, timing) |
+| Looking | `get_screenshot` (nearest-neighbor, default long side 1024, optional `grid`; pass `rect` to zoom a crop, omit it to fit the whole sprite), `get_ascii` (pass `rect` to read a chunk), `get_pixels` (raw hex, max 256x256) |
+| Check | `validate_sprite` (off-palette, orphans, outlines, banding, jaggies, alpha, color count, tags, timing; `rect` for a chunk, `tileable` for edge wrap, `scene` for a looser color budget) |
+| Large canvas | `get_screenshot` with `rect`, `get_ascii` with `rect`, `validate_sprite` with `rect`. See `rules://hi-detail`. |
+| Scenes and effects | `scene_layers`, `generate_particles`. See `rules://landscape` and `rules://effects`. |
 | Optional | `run_lua` (only if `ASEPRITE_MCP_ALLOW_LUA=1`), useful for custom checks |
 | Animation | `add_frame`, `set_frame_duration`, `add_tag`, `link_cels`, `export_spritesheet` (see `animation.md`) |
 

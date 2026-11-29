@@ -19,6 +19,7 @@ import { registerLayerTools } from "./tools/layers.ts";
 import { registerLuaTools } from "./tools/lua.ts";
 import { registerPaletteTools } from "./tools/palette.ts";
 import { registerPixelArtTools } from "./tools/pixel-art.ts";
+import { registerSceneTools } from "./tools/scene.ts";
 import { registerRuleDocs } from "./tools/rules.ts";
 import { registerSpriteTools } from "./tools/sprite.ts";
 import { registerCelTools } from "./tools/cels.ts";
@@ -105,6 +106,7 @@ export async function startMcpServer(): Promise<void> {
   registerFrameTools(mcp, router);
   registerPaletteTools(mcp, router);
   registerPixelArtTools(mcp, router);
+  registerSceneTools(mcp, router);
   registerRuleDocs(mcp);
   registerInspectTools(mcp, router);
   registerCelTools(mcp, router);

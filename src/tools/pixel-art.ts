@@ -12,8 +12,8 @@ import { MAX_RASTER_PIXELS } from "../raster.ts";
 import { hexColorSchema, jsonOk, layerFrameShape, runBackendTool, toolError } from "./common.ts";
 import { guardColors } from "./palette-guard.ts";
 
-const MAX_ASCII_EDGE = 128;
-const MAX_REGION_PIXELS = 65536;
+const MAX_ASCII_CELLS = 128 * 128;
+const MAX_REGION_PIXELS = 512 * 320;
 const TILE = 256;
 
 const rectShape = z
@@ -134,7 +134,8 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
       description:
         "Read a layer, cel, or rectangle as an ASCII grid. Each glyph is one pixel. " +
         ASCII_FORMAT +
-        " Pass the same text to draw_ascii. '.' means transparent. Change only the glyphs that are wrong. Max 128x128. " +
+        " Pass the same text to draw_ascii. '.' means transparent. Change only the glyphs that are wrong. " +
+        `Pass rect to read a chunk: at most ${MAX_ASCII_CELLS} cells, so a 320px-wide strip is about 51 rows and a 320x180 scene is read in pieces. ` +
         RULES_CORE_NOTE,
       inputSchema: {
         rect: rectShape,
@@ -144,9 +145,10 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     async ({ rect, layer, frame }) => {
       try {
         const area = await resolveArea(router, rect);
-        if (area.width > MAX_ASCII_EDGE || area.height > MAX_ASCII_EDGE) {
+        if (area.width * area.height > MAX_ASCII_CELLS) {
+          const chunk = Math.max(1, Math.floor(MAX_ASCII_CELLS / Math.max(1, area.width)));
           throw new Error(
-            `ASCII view is ${area.width}x${area.height}. Pass a rect of at most ${MAX_ASCII_EDGE}x${MAX_ASCII_EDGE}.`,
+            `ASCII view is ${area.width}x${area.height} (${area.width * area.height} cells). Pass a rect of at most ${MAX_ASCII_CELLS} cells, for example height ${chunk} at this width.`,
           );
         }
         const [rows, palette] = await Promise.all([
@@ -273,7 +275,7 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "palette_analyze",
     {
       description:
-        `Count palette colors and list hue ramps, near-duplicate colors, and ramp steps that are too close or jump. Also counts colors used in the current frame when the sprite is at most 65536 pixels. ${RULES_CORE_NOTE}`,
+        `Count palette colors and list hue ramps, near-duplicate colors, and ramp steps that are too close or jump. Also counts colors used in the current frame when the sprite is at most ${MAX_REGION_PIXELS} pixels. ${RULES_CORE_NOTE}`,
       inputSchema: { ...layerFrameShape },
     },
     async ({ layer, frame }) => {
@@ -284,7 +286,9 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
         const height = numberField(info.height);
         let used: ReturnType<typeof analyzeColors> | { skipped: string };
         if (width * height > MAX_REGION_PIXELS || width < 1 || height < 1) {
-          used = { skipped: "sprite is larger than 65536 pixels; pass a smaller sprite or use validate_sprite with a rect" };
+          used = {
+            skipped: `sprite is larger than ${MAX_REGION_PIXELS} pixels; pass a smaller sprite or use validate_sprite with a rect`,
+          };
         } else {
           const rows = await readRegion(router, { x: 0, y: 0, width, height }, { layer, frame });
           used = analyzeColors(rows.flat());
@@ -303,13 +307,21 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
     "validate_sprite",
     {
       description:
-        `Lint a sprite, layer, or rectangle and return issues with coordinates. Checks off-palette pixels, stray pixels, doubled or broken outlines, equal-width banding, semi-transparent pixels, uneven stair steps, too many colors for the size, untagged frames, and uniform animation timing. Each issue has type, severity, x/y or a pixel list, and a short hint. ${RULES_CORE_NOTE}`,
+        `Lint a sprite, layer, or rectangle and return issues with coordinates. Pass rect to check a chunk of a large scene (up to ${MAX_REGION_PIXELS} pixels, so 320x180 fits). Checks off-palette pixels, stray pixels, doubled or broken outlines, equal-width banding, semi-transparent pixels, uneven stair steps, too many colors for the size, untagged frames, and uniform animation timing. tileable checks that opposite edges match. scene raises the color budget to at least 32 and reports orphans and banding as notes. Each issue has type, severity, x/y or a pixel list, and a short hint. ${RULES_CORE_NOTE}`,
       inputSchema: {
         rect: rectShape,
+        tileable: z
+          .boolean()
+          .optional()
+          .describe("When true, flag left/right and top/bottom edge pixels that do not match."),
+        scene: z
+          .boolean()
+          .optional()
+          .describe("Scene mode: color budget is at least 32, and orphans and banding are notes."),
         ...layerFrameShape,
       },
     },
-    async ({ rect, layer, frame }) => {
+    async ({ rect, layer, frame, tileable, scene }) => {
       try {
         const { mode, info } = await spriteInfo(router);
         const area = await resolveArea(router, rect);
@@ -330,6 +342,8 @@ export function registerPixelArtTools(server: McpServer, router: Router): void {
           palette,
           frames,
           tags,
+          tileable: tileable === true,
+          scene: scene === true,
         });
         return jsonOk(mode, {
           x: area.x,

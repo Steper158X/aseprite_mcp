@@ -21,19 +21,32 @@ function hueDistance(from: number, to: number): number {
 
 describe("rules", () => {
   test("every served rule file loads, and sources.md stays off the resource list", () => {
-    expect(listRules()).toEqual(["animation", "core", "critique", "workflow"]);
+    expect(listRules()).toEqual([
+      "animation",
+      "core",
+      "critique",
+      "effects",
+      "hi-detail",
+      "landscape",
+      "workflow",
+    ]);
     const markers: Record<string, string> = {
       animation: "# Animation Rules",
       core: "# Core Pixel-Art Rules",
       critique: "# Critique Checklist",
       workflow: "# Workflow: Brief to Done",
     };
-    for (const name of listRules()) {
+    for (const name of Object.keys(markers)) {
       const text = readRule(name);
       const marker = markers[name];
       if (!marker) throw new Error(`missing marker for ${name}`);
       expect(text.length).toBeGreaterThan(400);
       expect(text).toContain(marker);
+    }
+    for (const name of ["effects", "hi-detail", "landscape"]) {
+      const text = readRule(name);
+      expect(text).toContain("placeholder");
+      expect(text).toContain(`rules://${name}`);
     }
     for (const tool of [
       "get_ascii",
@@ -46,6 +59,12 @@ describe("rules", () => {
       "recolor_shade",
       "snap_to_palette",
       "1024",
+      "generate_particles",
+      "scene_layers",
+      "tileable",
+      "rules://landscape",
+      "rules://hi-detail",
+      "rules://effects",
     ]) {
       expect(readRule("workflow")).toContain(tool);
     }
@@ -56,6 +75,9 @@ describe("rules", () => {
       "animation",
       "core",
       "critique",
+      "effects",
+      "hi-detail",
+      "landscape",
       "workflow",
     ]);
     expect(RULE_PROMPTS.map((prompt) => prompt.name)).toEqual([
@@ -63,6 +85,9 @@ describe("rules", () => {
       "pixel-art-workflow",
       "pixel-art-animation",
       "pixel-art-critique",
+      "pixel-art-landscape",
+      "pixel-art-hi-detail",
+      "pixel-art-effects",
     ]);
     expect(() => readRule("../secret")).toThrow(/Unknown rule/);
   });
@@ -332,5 +357,93 @@ describe("lintSprite", () => {
     ).map((issue) => issue.type);
     expect(pair).toContain("untagged-frames");
     expect(pair).not.toContain("uniform-timing");
+  });
+
+  test("flags a tile seam on the edge that does not wrap", () => {
+    const seam = lintSprite({
+      rows: [
+        [R, T, T, T],
+        [R, T, T, T],
+        [T, T, T, R],
+        [T, T, T, R],
+      ],
+      tileable: true,
+    });
+    const horizontal = seam.find((issue) => issue.type === "tile-seam-x");
+    const vertical = seam.find((issue) => issue.type === "tile-seam-y");
+    expect(horizontal?.pixels).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: 2 },
+      { x: 0, y: 3 },
+    ]);
+    expect(vertical?.pixels).toEqual([
+      { x: 0, y: 0 },
+      { x: 3, y: 0 },
+    ]);
+
+    const wrapped = lintSprite({
+      rows: [
+        [R, T, T, R],
+        [R, T, T, R],
+        [R, T, T, R],
+        [R, T, T, R],
+      ],
+      originX: 4,
+      originY: 5,
+      tileable: true,
+    });
+    expect(wrapped.some((issue) => issue.type === "tile-seam-x" || issue.type === "tile-seam-y")).toBe(false);
+  });
+
+  test("scene mode allows more colors and softens foliage notes", () => {
+    const rows = Array.from({ length: 32 }, (_, y) =>
+      Array.from({ length: 32 }, (_, x) => {
+        const n = (y * 32 + x) % 20;
+        return `#${(n * 12).toString(16).padStart(2, "0")}4060ff`;
+      }),
+    );
+    const sprite = lintSprite({ rows }).find((issue) => issue.type === "too-many-colors");
+    const scene = lintSprite({ rows, scene: true }).find((issue) => issue.type === "too-many-colors");
+    expect(sprite?.hint).toContain("budget 16");
+    expect(scene).toBeUndefined();
+
+    const speck = lintSprite({
+      rows: [
+        [T, T, T],
+        [T, R, T],
+        [T, T, T],
+      ],
+      scene: true,
+    }).find((issue) => issue.type === "orphan");
+    expect(speck?.severity).toBe("info");
+
+    const A = "#aa2222ff";
+    const B = "#ee8822ff";
+    const band = lintSprite({
+      rows: [
+        [A, A, A, A, B, B, B, B],
+        [A, A, A, A, B, B, B, B],
+        [A, A, A, A, B, B, B, B],
+      ],
+      palette: [A, B],
+      scene: true,
+    }).find((issue) => issue.type === "banding");
+    expect(band?.severity).toBe("info");
+  });
+
+  test("lints a 320x180 canvas quickly when colors already match the palette", () => {
+    const row = new Array<string>(320).fill("#112233ff");
+    const rows = new Array<string[]>(180).fill(row);
+    const start = performance.now();
+    const issues = lintSprite({
+      rows,
+      palette: ["#112233"],
+      scene: true,
+      tileable: true,
+    });
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect(issues.some((issue) => issue.type === "tile-seam-x" || issue.type === "tile-seam-y")).toBe(false);
+    expect(issues.some((issue) => issue.type === "off-palette")).toBe(false);
   });
 });

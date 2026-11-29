@@ -119,5 +119,16 @@ local full = handlers.render_preview({ path = preview, grid = true })
 if sprite.width ~= 8 or full.scale ~= 128 or full.width ~= 1024 or full.height ~= 1024 then
   fail("default preview max is not 1024")
 end
+local zoomed = handlers.render_preview({
+  path = preview,
+  x = 2,
+  y = 2,
+  width = 4,
+  height = 4,
+  maxSize = 32,
+})
+if sprite.width ~= 8 or zoomed.cropWidth ~= 4 or zoomed.scale ~= 8 or zoomed.width ~= 32 then
+  fail("preview crop did not zoom a 4x4 region to 32px")
+end
 
 print("aseprite-bridge-smoke ok")

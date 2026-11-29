@@ -303,8 +303,36 @@ return function(util)
       img:drawSprite(sprite, frame)
     end
 
-    local w = sprite.width
-    local h = sprite.height
+    local spriteW = sprite.width
+    local spriteH = sprite.height
+    local cropX, cropY = nil, nil
+    local hasCrop = params.x ~= nil or params.y ~= nil or params.width ~= nil or params.height ~= nil
+    if hasCrop then
+      if type(params.x) ~= "number" or type(params.y) ~= "number"
+         or type(params.width) ~= "number" or type(params.height) ~= "number" then
+        error("x, y, width, and height are all required to crop a preview")
+      end
+      cropX = math.floor(params.x)
+      cropY = math.floor(params.y)
+      local cw = math.floor(params.width)
+      local ch = math.floor(params.height)
+      if cw < 1 or ch < 1 then
+        error("preview crop width and height must be positive")
+      end
+      if cropX < 0 or cropY < 0 or cropX + cw > spriteW or cropY + ch > spriteH then
+        error("preview crop is outside the sprite")
+      end
+      local cropped = Image(cw, ch, sprite.colorMode)
+      for py = 0, ch - 1 do
+        for px = 0, cw - 1 do
+          cropped:drawPixel(px, py, img:getPixel(cropX + px, cropY + py))
+        end
+      end
+      img = cropped
+    end
+
+    local w = img.width
+    local h = img.height
     local maxDim = math.max(w, h)
     local target = tonumber(params.maxSize) or 1024
     if target < 1 then
@@ -392,15 +420,22 @@ return function(util)
 
     img:saveAs(params.path)
 
-    return {
+    local result = {
       path = params.path,
       width = img.width,
       height = img.height,
-      spriteWidth = w,
-      spriteHeight = h,
+      spriteWidth = spriteW,
+      spriteHeight = spriteH,
       scale = scale,
       frame = frame.frameNumber,
     }
+    if cropX ~= nil then
+      result.cropX = cropX
+      result.cropY = cropY
+      result.cropWidth = w
+      result.cropHeight = h
+    end
+    return result
   end
 
   function handlers.list_sprites(_params)
