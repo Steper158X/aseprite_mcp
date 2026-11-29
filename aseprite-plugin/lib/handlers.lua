@@ -634,7 +634,9 @@ return function(util)
           error("frame out of range: " .. tostring(index))
         end
         local img = Image(sprite.spec)
-        img:drawSprite(sprite, index)
+        util.withReferencesHidden(sprite, function()
+          img:drawSprite(sprite, index)
+        end)
         local ok = img:saveAs(targetPath)
         restoreName()
         if not ok and not wrote(targetPath) then
@@ -646,7 +648,9 @@ return function(util)
       if not app.command or not app.command.SaveFileCopyAs then
         error("This Aseprite build cannot export without a dialog")
       end
-      app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
+      util.withReferencesHidden(sprite, function()
+        app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
+      end)
       restoreName()
       if not wrote(targetPath) then
         error("Failed to export to: " .. targetPath)
@@ -1026,6 +1030,109 @@ return function(util)
     return {
       result = res ~= nil and tostring(res) or nil,
     }
+  end
+
+  function handlers.get_sprite_data(_params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    return { data = sprite.data or "" }
+  end
+
+  function handlers.set_sprite_data(params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    if not params or type(params.data) ~= "string" then
+      error("data string is required")
+    end
+    app.transaction("MCP: set_sprite_data", function()
+      sprite.data = params.data
+    end)
+    util.refresh()
+    return { data = sprite.data or "" }
+  end
+
+  function handlers.add_reference_layer(params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    if not params or type(params.path) ~= "string" or params.path == "" then
+      error("path is required")
+    end
+    local name = (type(params.name) == "string" and params.name ~= "") and params.name or "reference"
+    if util.layerNameTaken(sprite.layers, name) then
+      error("Layer already exists: " .. name)
+    end
+    local opacity = 64
+    if type(params.opacity) == "number" then
+      opacity = math.max(1, math.min(255, math.floor(params.opacity)))
+    end
+    local src = Image { fromFile = util.normalizePath(params.path) }
+    if not src then
+      error("Could not read image: " .. params.path)
+    end
+    local layer
+    app.transaction("MCP: add_reference_layer", function()
+      layer = sprite:newLayer()
+      layer.name = name
+      layer.opacity = opacity
+      layer.isEditable = false
+      layer.data = json.encode({ asepriteMcp = { role = "reference" } })
+      local img = Image(sprite.width, sprite.height, sprite.colorMode)
+      img:drawImage(src, Point(0, 0))
+      local frame = app.frame or sprite.frames[1]
+      sprite:newCel(layer, frame, img, Point(0, 0))
+      app.layer = layer
+    end)
+    util.refresh()
+    return { name = layer.name, opacity = layer.opacity, editable = layer.isEditable, role = "reference" }
+  end
+
+  function handlers.compare_reference(params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    if not params or type(params.outPath) ~= "string" or params.outPath == "" then
+      error("outPath is required")
+    end
+    local ref = nil
+    util.eachLayer(sprite.layers, function(layer)
+      if not ref and util.isReferenceLayer(layer) then
+        ref = layer
+      end
+    end)
+    if not ref then
+      error("No reference layer. Add one with add_reference_layer.")
+    end
+    local index = (type(params.frame) == "number") and math.floor(params.frame) or ((app.frame and app.frame.frameNumber) or 1)
+    if index < 1 or index > #sprite.frames then
+      error("frame out of range: " .. tostring(index))
+    end
+    local art = Image(sprite.width, sprite.height, sprite.colorMode)
+    local was = ref.isVisible
+    ref.isVisible = false
+    art:drawSprite(sprite, index)
+    ref.isVisible = was
+    local reference = Image(sprite.width, sprite.height, sprite.colorMode)
+    local cel = ref:cel(index)
+    if cel then
+      reference:drawImage(cel.image, cel.position)
+    end
+    local gap = 1
+    local out = Image(sprite.width * 2 + gap, sprite.height, sprite.colorMode)
+    out:drawImage(art, Point(0, 0))
+    out:drawImage(reference, Point(sprite.width + gap, 0))
+    local path = util.normalizePath(params.outPath)
+    local ok = out:saveAs(path)
+    if not ok and not app.fs.isFile(path) then
+      error("Failed to write comparison image: " .. path)
+    end
+    return { path = path, width = out.width, height = out.height, frame = index }
   end
 
   local info = debug.getinfo(1, "S")

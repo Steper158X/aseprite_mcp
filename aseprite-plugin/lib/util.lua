@@ -284,6 +284,50 @@ function util.serializeLayers(layers, prefix)
   return out
 end
 
+function util.layerMarker(layer)
+  if type(layer.data) ~= "string" or layer.data == "" then
+    return nil
+  end
+  local ok, decoded = pcall(json.decode, layer.data)
+  if not ok or type(decoded) ~= "table" or type(decoded.asepriteMcp) ~= "table" then
+    return nil
+  end
+  return decoded.asepriteMcp
+end
+
+function util.isReferenceLayer(layer)
+  local marker = util.layerMarker(layer)
+  return type(marker) == "table" and marker.role == "reference"
+end
+
+function util.eachLayer(layers, fn)
+  for _, layer in ipairs(layers) do
+    fn(layer)
+    if layer.isGroup then
+      util.eachLayer(layer.layers, fn)
+    end
+  end
+end
+
+-- Reference layers stay in the .ase file and on screen, and drop out of exports.
+function util.withReferencesHidden(sprite, fn)
+  local hidden = {}
+  util.eachLayer(sprite.layers, function(layer)
+    if util.isReferenceLayer(layer) and layer.isVisible then
+      layer.isVisible = false
+      table.insert(hidden, layer)
+    end
+  end)
+  local ok, result = pcall(fn)
+  for _, layer in ipairs(hidden) do
+    layer.isVisible = true
+  end
+  if not ok then
+    error(result)
+  end
+  return result
+end
+
 function util.aniDirName(dir)
   if AniDir and dir == AniDir.REVERSE then
     return "reverse"

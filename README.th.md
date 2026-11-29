@@ -270,6 +270,8 @@ origin 0 0
 
 `scene_layers` สร้าง `bg-far`, `bg-mid`, `fg` และ `fx` ในครั้งเดียว `generate_particles` วาดลูปที่กำหนดด้วย seed ของฝน หิมะ ใบไม้ ไฟ ควัน ประกาย หิ่งห้อย หรือฝุ่น (หรือ glyph ที่กำหนดเอง) ลงเลเยอร์ใหม่ อนุภาคใกล้ตัวใหญ่และเร็วกว่า เฟรมสุดท้ายต่อกับเฟรมแรก และพิกเซลทึบถ้าไม่ได้ขอให้โปร่ง `preview_tiled` เรียงเซลหรือพื้นที่เป็นตาราง 3×3 ในภาพหน้าจอ เพื่อดูรอยต่อของไทล์ ไฟล์สไปรต์ไม่ถูกแก้
 
+`set_brief` เก็บขนาด พาเลต มุมมอง ทิศแสง สไตล์เส้นขอบ และหัวข้อไว้บนสไปรต์ `get_brief` อ่านกลับ `add_reference_layer` นำรูปเข้าเป็นเลเยอร์ล็อกที่จาง และไม่ติดไปตอนส่งออก `compare_reference` แสดงภาพวาดกับรูปอ้างอิงข้างกัน
+
 `critique_sprite` คืนภาพขนาด 1x, ภาพที่พอดีเฟรม, ปัญหาจาก validate และรูบริกที่เข้ากับขนาดผ้าใบ (sprite, scene, hi-detail หรือ effects) พรอมต์ `pixel-art-critique` ให้ผู้ตรวจอีกคนให้คะแนนแต่ละหมวด 1 ถึง 10 พร้อมพิกัด ส่งงานได้เมื่อคะแนนรวมอย่างน้อย 7 และไม่มีหมวดต่ำกว่า 5 หยุดหลังแก้ครบ 3 รอบ
 
 กติกาพิกเซลอาร์ตอยู่ใน `docs/rules/` เซิร์ฟเวอร์เปิดเป็น `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, `rules://effects` และพรอมต์ `pixel-art-core`, `pixel-art-workflow`, `pixel-art-animation`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, `pixel-art-effects` ไฟล์ `docs/rules/sources.md` เป็นรายการอ่านของผู้ดูแล และไม่ถูกเสิร์ฟ
