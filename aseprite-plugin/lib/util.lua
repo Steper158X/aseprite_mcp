@@ -310,6 +310,39 @@ function util.eachLayer(layers, fn)
 end
 
 -- Reference layers stay in the .ase file and on screen, and drop out of exports.
+function util.allows(params)
+  local rect = params and params.clipRect
+  local mask = nil
+  if params and type(params.clipMask) == "table" then
+    mask = {}
+    for _, p in ipairs(params.clipMask) do
+      if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" then
+        mask[math.floor(p.x) .. ":" .. math.floor(p.y)] = true
+      end
+    end
+  end
+  if not rect and not mask then
+    return function()
+      return true
+    end
+  end
+  return function(x, y)
+    if rect then
+      local rx = math.floor(rect.x or 0)
+      local ry = math.floor(rect.y or 0)
+      local rw = math.floor(rect.width or 0)
+      local rh = math.floor(rect.height or 0)
+      if x < rx or y < ry or x >= rx + rw or y >= ry + rh then
+        return false
+      end
+    end
+    if mask and not mask[x .. ":" .. y] then
+      return false
+    end
+    return true
+  end
+end
+
 function util.withReferencesHidden(sprite, fn)
   local hidden = {}
   util.eachLayer(sprite.layers, function(layer)

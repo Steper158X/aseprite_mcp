@@ -73,6 +73,7 @@ return function(util)
     local skipped = 0
     local w = sprite.width
     local h = sprite.height
+    local allows = util.allows(params)
 
     for _, p in ipairs(params.pixels) do
       local px = math.floor(p.x)
@@ -84,7 +85,7 @@ return function(util)
         colorCache[hex] = pv
       end
 
-      if px >= 0 and px < w and py >= 0 and py < h then
+      if px >= 0 and px < w and py >= 0 and py < h and allows(px, py) then
         img:drawPixel(px, py, pv)
         drawn = drawn + 1
       else
@@ -120,6 +121,10 @@ return function(util)
     end
 
     local img, cel = util.canvasCopy(sprite, layer, frame)
+    local allows = util.allows(params)
+    if not allows(sx, sy) then
+      error("Seed is outside the selection, rect, or mask")
+    end
     local targetVal = img:getPixel(sx, sy)
     local fillVal = util.pixelValue(sprite, params.color)
 
@@ -142,7 +147,7 @@ return function(util)
       local cx = stack[top - 1]
       top = top - 2
 
-      if cx + 1 < w and img:getPixel(cx + 1, cy) == targetVal then
+      if cx + 1 < w and allows(cx + 1, cy) and img:getPixel(cx + 1, cy) == targetVal then
         img:drawPixel(cx + 1, cy, fillVal)
         filled = filled + 1
         if filled > maxFill then
@@ -152,7 +157,7 @@ return function(util)
         stack[top - 1] = cx + 1
         stack[top] = cy
       end
-      if cx - 1 >= 0 and img:getPixel(cx - 1, cy) == targetVal then
+      if cx - 1 >= 0 and allows(cx - 1, cy) and img:getPixel(cx - 1, cy) == targetVal then
         img:drawPixel(cx - 1, cy, fillVal)
         filled = filled + 1
         if filled > maxFill then
@@ -162,7 +167,7 @@ return function(util)
         stack[top - 1] = cx - 1
         stack[top] = cy
       end
-      if cy + 1 < h and img:getPixel(cx, cy + 1) == targetVal then
+      if cy + 1 < h and allows(cx, cy + 1) and img:getPixel(cx, cy + 1) == targetVal then
         img:drawPixel(cx, cy + 1, fillVal)
         filled = filled + 1
         if filled > maxFill then
@@ -172,7 +177,7 @@ return function(util)
         stack[top - 1] = cx
         stack[top] = cy + 1
       end
-      if cy - 1 >= 0 and img:getPixel(cx, cy - 1) == targetVal then
+      if cy - 1 >= 0 and allows(cx, cy - 1) and img:getPixel(cx, cy - 1) == targetVal then
         img:drawPixel(cx, cy - 1, fillVal)
         filled = filled + 1
         if filled > maxFill then
@@ -213,10 +218,13 @@ return function(util)
       if cel and x0 <= x1 and y0 <= y1 then
         local img
         img, cel = util.canvasCopy(sprite, layer, frame)
+        local allows = util.allows(params)
         local transp = (sprite.colorMode == ColorMode.INDEXED) and sprite.transparentColor or 0
         for py = y0, y1 do
           for px = x0, x1 do
-            img:drawPixel(px, py, transp)
+            if allows(px, py) then
+              img:drawPixel(px, py, transp)
+            end
           end
         end
         app.transaction("MCP: clear", function()
