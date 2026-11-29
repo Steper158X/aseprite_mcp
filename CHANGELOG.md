@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.2
+## Unreleased
 
 - The npm package bundles its runtime into `dist/bin.js` and publishes with no dependencies.
 - Pixel-art tools: ASCII view and round-trip, palette presets and lock, ramps, analyze, validate (including tileable and scene), recolor and snap, region screenshots, tiled preview, scene layers, and particle loops.

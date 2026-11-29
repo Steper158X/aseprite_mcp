@@ -60,7 +60,7 @@ describe("published bundle", () => {
       const client = new Client({ name: "bundle-stdio", version: "0.0.0" });
       await client.connect(transport);
       try {
-        expect(client.getServerVersion()?.version).toBe("0.2.2");
+        expect(client.getServerVersion()?.version).toBe("0.2.1");
         const { tools } = await client.listTools();
         const names = new Set(tools.map((tool) => tool.name));
         for (const name of [
