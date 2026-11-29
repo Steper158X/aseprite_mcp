@@ -303,10 +303,64 @@ return function(util)
       img:drawSprite(sprite, frame)
     end
 
-    local w = sprite.width
-    local h = sprite.height
+    local spriteW = sprite.width
+    local spriteH = sprite.height
+    local cropX, cropY, cropW, cropH = nil, nil, nil, nil
+    local hasCrop = params.x ~= nil or params.y ~= nil or params.width ~= nil or params.height ~= nil
+    if hasCrop then
+      if type(params.x) ~= "number" or type(params.y) ~= "number"
+         or type(params.width) ~= "number" or type(params.height) ~= "number" then
+        error("x, y, width, and height are all required to crop a preview")
+      end
+      cropX = math.floor(params.x)
+      cropY = math.floor(params.y)
+      local cw = math.floor(params.width)
+      local ch = math.floor(params.height)
+      cropW = cw
+      cropH = ch
+      if cw < 1 or ch < 1 then
+        error("preview crop width and height must be positive")
+      end
+      if cropX < 0 or cropY < 0 or cropX + cw > spriteW or cropY + ch > spriteH then
+        error("preview crop is outside the sprite")
+      end
+      local cropped = Image(cw, ch, sprite.colorMode)
+      for py = 0, ch - 1 do
+        for px = 0, cw - 1 do
+          cropped:drawPixel(px, py, img:getPixel(cropX + px, cropY + py))
+        end
+      end
+      img = cropped
+    end
+
+    local tileN = 1
+    if params.tile ~= nil then
+      if type(params.tile) ~= "number" then
+        error("tile must be an integer")
+      end
+      tileN = math.floor(params.tile)
+      if tileN < 2 or tileN > 4 then
+        error("tile repeat must be from 2 to 4")
+      end
+      local sw = img.width
+      local sh = img.height
+      if sw * tileN > 2048 or sh * tileN > 2048 then
+        error("tiled preview is too large; pass a smaller rect")
+      end
+      local src = img
+      local tiled = Image(sw * tileN, sh * tileN, sprite.colorMode)
+      for ty = 0, tileN - 1 do
+        for tx = 0, tileN - 1 do
+          tiled:drawImage(src, Point(tx * sw, ty * sh))
+        end
+      end
+      img = tiled
+    end
+
+    local w = img.width
+    local h = img.height
     local maxDim = math.max(w, h)
-    local target = tonumber(params.maxSize) or 512
+    local target = tonumber(params.maxSize) or 1024
     if target < 1 then
       error("maxSize must be a positive integer")
     end
@@ -336,17 +390,81 @@ return function(util)
       img:resize{ width = outW, height = outH, method = "nearest" }
     end
 
+    if params.grid == true then
+      local step = math.floor(tonumber(scale) or 0)
+      if step >= 2 then
+        local pc = app.pixelColor
+        local mode = sprite.colorMode
+        local indexedMark = nil
+        if mode == ColorMode.INDEXED then
+          local pal = sprite.palettes[1]
+          local size = pal and #pal or 0
+          for i = 0, size - 1 do
+            if i ~= sprite.transparentColor then
+              indexedMark = i
+              break
+            end
+          end
+        end
+        if mode ~= ColorMode.INDEXED or indexedMark ~= nil then
+          local function paint(x, y)
+            if mode == ColorMode.RGB then
+              local pv = img:getPixel(x, y)
+              local a = pc.rgbaA(pv)
+              local r = math.floor(pc.rgbaR(pv) * 0.55)
+              local g = math.floor(pc.rgbaG(pv) * 0.55)
+              local b = math.floor(pc.rgbaB(pv) * 0.55)
+              if a == 0 then
+                r, g, b, a = 48, 48, 58, 255
+              end
+              img:drawPixel(x, y, pc.rgba(r, g, b, a))
+            elseif mode == ColorMode.GRAY then
+              local pv = img:getPixel(x, y)
+              local v = math.floor(pc.grayaV(pv) * 0.55)
+              local a = pc.grayaA(pv)
+              if a == 0 then
+                v, a = 48, 255
+              end
+              img:drawPixel(x, y, pc.graya(v, a))
+            else
+              img:drawPixel(x, y, indexedMark)
+            end
+          end
+          for y = 0, img.height - 1, step do
+            for x = 0, img.width - 1 do
+              paint(x, y)
+            end
+          end
+          for x = 0, img.width - 1, step do
+            for y = 0, img.height - 1 do
+              paint(x, y)
+            end
+          end
+        end
+      end
+    end
+
     img:saveAs(params.path)
 
-    return {
+    local result = {
       path = params.path,
       width = img.width,
       height = img.height,
-      spriteWidth = w,
-      spriteHeight = h,
+      spriteWidth = spriteW,
+      spriteHeight = spriteH,
       scale = scale,
       frame = frame.frameNumber,
     }
+    if cropX ~= nil then
+      result.cropX = cropX
+      result.cropY = cropY
+      result.cropWidth = cropW
+      result.cropHeight = cropH
+    end
+    if tileN > 1 then
+      result.tile = tileN
+    end
+    return result
   end
 
   function handlers.list_sprites(_params)

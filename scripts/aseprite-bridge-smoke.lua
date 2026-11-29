@@ -103,4 +103,36 @@ app.preferences.gif.show_alert = gifAlert
 app.preferences.gif.loop = gifLoop
 app.preferences.save_file.show_file_format_doesnt_support_alert = tagAlert
 
+local preview = app.fs.joinPath(app.fs.userConfigPath, "aseprite-mcp-smoke-preview.png")
+local rendered = handlers.render_preview({
+  path = preview,
+  maxSize = 64,
+  grid = true,
+})
+if sprite.width ~= 8 or sprite.height ~= 8 then
+  fail("preview resized the document")
+end
+if rendered.scale ~= 8 or rendered.width ~= 64 or rendered.height ~= 64 or not app.fs.isFile(preview) then
+  fail("preview did not upscale 8x8 to 64 with nearest scale 8")
+end
+local full = handlers.render_preview({ path = preview, grid = true })
+if sprite.width ~= 8 or full.scale ~= 128 or full.width ~= 1024 or full.height ~= 1024 then
+  fail("default preview max is not 1024")
+end
+local zoomed = handlers.render_preview({
+  path = preview,
+  x = 2,
+  y = 2,
+  width = 4,
+  height = 4,
+  maxSize = 32,
+})
+if sprite.width ~= 8 or zoomed.cropWidth ~= 4 or zoomed.scale ~= 8 or zoomed.width ~= 32 then
+  fail("preview crop did not zoom a 4x4 region to 32px")
+end
+local tiled = handlers.render_preview({ path = preview, tile = 3, scale = 1 })
+if sprite.width ~= 8 or tiled.tile ~= 3 or tiled.width ~= 24 or tiled.height ~= 24 then
+  fail("preview tile did not repeat the sprite 3x3")
+end
+
 print("aseprite-bridge-smoke ok")

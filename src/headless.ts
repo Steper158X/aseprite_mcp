@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Backend, getWorkdir, type RenderedPreview } from "./backend.ts";
+import { type Backend, getWorkdir, type RenderedPreview, type RenderRequest } from "./backend.ts";
 import { authorizeLuaCall } from "./bridge-config.ts";
 import { readFileBytes, readJsonFile } from "./fs-utils.ts";
 import { pluginRoot } from "./paths.ts";
@@ -298,15 +298,15 @@ export class HeadlessBackend implements Backend {
     rmSync(join(this.workdir, "tmp"), { recursive: true, force: true });
   }
 
-  render(opts?: {
-    frame?: number;
-    scale?: number;
-    maxSize?: number;
-    layer?: string;
-  }): Promise<RenderedPreview | null> {
+  render(opts?: RenderRequest): Promise<RenderedPreview | null> {
     return this.enqueue(async () => {
       const hasCustomOpts =
-        opts?.frame !== undefined || opts?.scale !== undefined || opts?.maxSize !== undefined;
+        opts?.frame !== undefined ||
+        opts?.scale !== undefined ||
+        opts?.maxSize !== undefined ||
+        opts?.grid === true ||
+        opts?.x !== undefined ||
+        opts?.tile !== undefined;
       if (!hasCustomOpts && this.latestPreview) {
         return this.latestPreview;
       }
@@ -323,7 +323,13 @@ export class HeadlessBackend implements Backend {
             ...(opts?.frame !== undefined ? { frame: opts.frame } : {}),
             ...(opts?.scale !== undefined ? { scale: opts.scale } : {}),
             ...(opts?.maxSize !== undefined ? { maxSize: opts.maxSize } : {}),
+            ...(opts?.grid ? { grid: true } : {}),
             ...(opts?.layer !== undefined ? { layer: opts.layer } : {}),
+            ...(opts?.x !== undefined ? { x: opts.x } : {}),
+            ...(opts?.y !== undefined ? { y: opts.y } : {}),
+            ...(opts?.width !== undefined ? { width: opts.width } : {}),
+            ...(opts?.height !== undefined ? { height: opts.height } : {}),
+            ...(opts?.tile !== undefined ? { tile: opts.tile } : {}),
           },
           { save: false, render: false },
         );
@@ -336,6 +342,11 @@ export class HeadlessBackend implements Backend {
           spriteHeight?: number;
           scale?: number;
           frame?: number;
+          cropX?: number;
+          cropY?: number;
+          cropWidth?: number;
+          cropHeight?: number;
+          tile?: number;
         };
         const rendered: RenderedPreview = {
           png,
@@ -345,6 +356,11 @@ export class HeadlessBackend implements Backend {
           spriteHeight: meta.spriteHeight,
           scale: meta.scale,
           frame: meta.frame,
+          cropX: meta.cropX,
+          cropY: meta.cropY,
+          cropWidth: meta.cropWidth,
+          cropHeight: meta.cropHeight,
+          tile: meta.tile,
         };
         if (!hasCustomOpts) {
           this.latestPreview = rendered;

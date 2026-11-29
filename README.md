@@ -252,6 +252,29 @@ If Aseprite was connected and then closes or reloads, auto mode waits briefly an
 
 The bridge can also edit animation tags, resize or crop the canvas, flip and rotate, reorder and duplicate layers, move cels, and change the selection. Tilemaps, slices, the pixel grid, and text layers are not supported.
 
+## Pixel art
+
+`get_screenshot` uses nearest-neighbor scaling and aims for 1024px on the long side, so a small sprite is scaled up without blurring. Pass `rect` to crop a region first and zoom it to that size. Omit `rect` to fit the whole sprite. `grid: true` draws a one-pixel lattice on that preview image. The sprite file is left as it is.
+
+`get_ascii` prints a layer or rectangle as a glyph grid. `draw_ascii` paints that same text back, and `.` becomes a transparent pixel, so a bad pixel is one character to change.
+
+```text
+origin 0 0
+. - transparent
+0 0 #1d2b53ff
+---
+.0
+00
+```
+
+`get_ascii` and `validate_sprite` take a `rect`, so a 320×180 scene is read in chunks. `validate_sprite` with `tileable` checks that opposite edges match. `scene: true` raises the color budget to at least 32 and treats orphans and banding as notes.
+
+`apply_palette_preset` loads `pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5`, or `ink-4`. `palette_lock` can `reject` or `snap` a draw color that is not in the sprite palette. `palette_ramp` builds a hue-shifted ramp. `palette_analyze` counts colors and reports ramps, near-duplicates, and weak contrast. `validate_sprite` returns lint issues with coordinates. `recolor_shade` steps a region along the palette ramp. `snap_to_palette` maps each pixel to the nearest palette color.
+
+`scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
+
+The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-workflow`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. `docs/rules/sources.md` is a maintainer reading list and is not served.
+
 ---
 
 ## Alternative install — release zip
