@@ -21,6 +21,7 @@ export interface RenderedPreview {
   cropY?: number;
   cropWidth?: number;
   cropHeight?: number;
+  tile?: number;
 }
 
 export type RenderRequest = {
@@ -33,6 +34,7 @@ export type RenderRequest = {
   y?: number;
   width?: number;
   height?: number;
+  tile?: number;
 };
 
 export interface PreviewFrameEvent extends RenderedPreview {
@@ -99,6 +101,7 @@ export class LiveBackend implements Backend {
       if (opts?.y !== undefined) params.y = opts.y;
       if (opts?.width !== undefined) params.width = opts.width;
       if (opts?.height !== undefined) params.height = opts.height;
+      if (opts?.tile !== undefined) params.tile = opts.tile;
 
       const meta = await this.bridge.call<{
         width: number;
@@ -111,6 +114,7 @@ export class LiveBackend implements Backend {
         cropY?: number;
         cropWidth?: number;
         cropHeight?: number;
+        tile?: number;
       }>("render_preview", params);
 
       const png = await readFileBytes(outPath);
@@ -126,6 +130,7 @@ export class LiveBackend implements Backend {
         cropY: meta.cropY,
         cropWidth: meta.cropWidth,
         cropHeight: meta.cropHeight,
+        tile: meta.tile,
       };
     } finally {
       rmSync(outPath, { force: true });

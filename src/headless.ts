@@ -305,7 +305,8 @@ export class HeadlessBackend implements Backend {
         opts?.scale !== undefined ||
         opts?.maxSize !== undefined ||
         opts?.grid === true ||
-        opts?.x !== undefined;
+        opts?.x !== undefined ||
+        opts?.tile !== undefined;
       if (!hasCustomOpts && this.latestPreview) {
         return this.latestPreview;
       }
@@ -328,6 +329,7 @@ export class HeadlessBackend implements Backend {
             ...(opts?.y !== undefined ? { y: opts.y } : {}),
             ...(opts?.width !== undefined ? { width: opts.width } : {}),
             ...(opts?.height !== undefined ? { height: opts.height } : {}),
+            ...(opts?.tile !== undefined ? { tile: opts.tile } : {}),
           },
           { save: false, render: false },
         );
@@ -344,6 +346,7 @@ export class HeadlessBackend implements Backend {
           cropY?: number;
           cropWidth?: number;
           cropHeight?: number;
+          tile?: number;
         };
         const rendered: RenderedPreview = {
           png,
@@ -357,6 +360,7 @@ export class HeadlessBackend implements Backend {
           cropY: meta.cropY,
           cropWidth: meta.cropWidth,
           cropHeight: meta.cropHeight,
+          tile: meta.tile,
         };
         if (!hasCustomOpts) {
           this.latestPreview = rendered;

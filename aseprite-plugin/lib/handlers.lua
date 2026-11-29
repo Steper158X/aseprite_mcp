@@ -305,7 +305,7 @@ return function(util)
 
     local spriteW = sprite.width
     local spriteH = sprite.height
-    local cropX, cropY = nil, nil
+    local cropX, cropY, cropW, cropH = nil, nil, nil, nil
     local hasCrop = params.x ~= nil or params.y ~= nil or params.width ~= nil or params.height ~= nil
     if hasCrop then
       if type(params.x) ~= "number" or type(params.y) ~= "number"
@@ -316,6 +316,8 @@ return function(util)
       cropY = math.floor(params.y)
       local cw = math.floor(params.width)
       local ch = math.floor(params.height)
+      cropW = cw
+      cropH = ch
       if cw < 1 or ch < 1 then
         error("preview crop width and height must be positive")
       end
@@ -329,6 +331,30 @@ return function(util)
         end
       end
       img = cropped
+    end
+
+    local tileN = 1
+    if params.tile ~= nil then
+      if type(params.tile) ~= "number" then
+        error("tile must be an integer")
+      end
+      tileN = math.floor(params.tile)
+      if tileN < 2 or tileN > 4 then
+        error("tile repeat must be from 2 to 4")
+      end
+      local sw = img.width
+      local sh = img.height
+      if sw * tileN > 2048 or sh * tileN > 2048 then
+        error("tiled preview is too large; pass a smaller rect")
+      end
+      local src = img
+      local tiled = Image(sw * tileN, sh * tileN, sprite.colorMode)
+      for ty = 0, tileN - 1 do
+        for tx = 0, tileN - 1 do
+          tiled:drawImage(src, Point(tx * sw, ty * sh))
+        end
+      end
+      img = tiled
     end
 
     local w = img.width
@@ -432,8 +458,11 @@ return function(util)
     if cropX ~= nil then
       result.cropX = cropX
       result.cropY = cropY
-      result.cropWidth = w
-      result.cropHeight = h
+      result.cropWidth = cropW
+      result.cropHeight = cropH
+    end
+    if tileN > 1 then
+      result.tile = tileN
     end
     return result
   end

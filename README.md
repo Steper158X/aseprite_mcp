@@ -271,9 +271,9 @@ origin 0 0
 
 `apply_palette_preset` loads `pico-8`, `game-boy`, `cga`, `dusk-5`, `moss-5`, or `ink-4`. `palette_lock` can `reject` or `snap` a draw color that is not in the sprite palette. `palette_ramp` builds a hue-shifted ramp. `palette_analyze` counts colors and reports ramps, near-duplicates, and weak contrast. `validate_sprite` returns lint issues with coordinates. `recolor_shade` steps a region along the palette ramp. `snap_to_palette` maps each pixel to the nearest palette color.
 
-`scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked.
+`scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
-The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-workflow`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. The landscape, hi-detail, and effects files are placeholders until their rules are written. `docs/rules/sources.md` is a maintainer reading list and is not served.
+The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-workflow`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. `docs/rules/sources.md` is a maintainer reading list and is not served.
 
 ---
 

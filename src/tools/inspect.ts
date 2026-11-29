@@ -99,6 +99,88 @@ export function registerInspectTools(server: McpServer, router: Router): void {
   );
 
   server.registerTool(
+    "preview_tiled",
+    {
+      description:
+        "Repeat a cel or rectangle in a square (default 3x3) and return that as a nearest-neighbor screenshot. Pass rect to tile a region; omit it to tile the whole sprite or one layer. The repeat happens before scaling, and the sprite is not modified. Use it to see tile and parallax seams. " +
+        `${RULES_CORE_NOTE} See rules://landscape.`,
+      inputSchema: {
+        repeats: z
+          .number()
+          .int()
+          .min(2)
+          .max(4)
+          .optional()
+          .describe("How many copies along each side (default 3, so 3x3)."),
+        rect: z
+          .object({
+            x: z.number().int().min(0).describe("Region left, 0-based"),
+            y: z.number().int().min(0).describe("Region top, 0-based"),
+            width: z.number().int().min(1).describe("Region width in pixels"),
+            height: z.number().int().min(1).describe("Region height in pixels"),
+          })
+          .optional()
+          .describe("Tile this rectangle. Omit to tile the whole sprite or layer."),
+        frame: z.number().int().min(1).optional().describe("1-based frame (defaults to the active frame)"),
+        scale: z.number().int().min(1).max(64).optional().describe("Integer scale. Omit to fit maxSize."),
+        maxSize: z
+          .number()
+          .int()
+          .min(1)
+          .max(4096)
+          .optional()
+          .describe("Longest side of the returned PNG (default 1024)."),
+        layer: z.string().min(1).optional().describe("Tile only this layer. Omit for the flattened sprite."),
+      },
+    },
+    async ({ repeats, rect, frame, scale, maxSize, layer }) => {
+      try {
+        const tile = repeats ?? 3;
+        const rendered = await router.render({
+          frame,
+          scale,
+          maxSize: maxSize ?? 1024,
+          tile,
+          ...(rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : {}),
+          layer,
+        });
+        return {
+          content: [
+            {
+              type: "image",
+              data: Buffer.from(rendered.png).toString("base64"),
+              mimeType: "image/png",
+            },
+            {
+              type: "text",
+              text: JSON.stringify({
+                mode: rendered.mode,
+                width: rendered.width,
+                height: rendered.height,
+                spriteWidth: rendered.spriteWidth,
+                spriteHeight: rendered.spriteHeight,
+                scale: rendered.scale,
+                frame: rendered.frame,
+                tile: rendered.tile ?? tile,
+                ...(rendered.cropX !== undefined
+                  ? {
+                      cropX: rendered.cropX,
+                      cropY: rendered.cropY,
+                      cropWidth: rendered.cropWidth,
+                      cropHeight: rendered.cropHeight,
+                    }
+                  : {}),
+              }),
+            },
+          ],
+        };
+      } catch (err) {
+        return toolError(err);
+      }
+    },
+  );
+
+  server.registerTool(
     "get_pixels",
     {
       description:

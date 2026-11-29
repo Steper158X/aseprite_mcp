@@ -130,5 +130,9 @@ local zoomed = handlers.render_preview({
 if sprite.width ~= 8 or zoomed.cropWidth ~= 4 or zoomed.scale ~= 8 or zoomed.width ~= 32 then
   fail("preview crop did not zoom a 4x4 region to 32px")
 end
+local tiled = handlers.render_preview({ path = preview, tile = 3, scale = 1 })
+if sprite.width ~= 8 or tiled.tile ~= 3 or tiled.width ~= 24 or tiled.height ~= 24 then
+  fail("preview tile did not repeat the sprite 3x3")
+end
 
 print("aseprite-bridge-smoke ok")

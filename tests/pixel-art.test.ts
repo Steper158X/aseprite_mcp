@@ -34,41 +34,43 @@ describe("rules", () => {
       animation: "# Animation Rules",
       core: "# Core Pixel-Art Rules",
       critique: "# Critique Checklist",
+      effects: "# Animated Effects and Particles",
+      "hi-detail": "# High-Detail Pixel Art",
+      landscape: "# Landscape and Scene Rules",
       workflow: "# Workflow: Brief to Done",
     };
-    for (const name of Object.keys(markers)) {
+    for (const name of listRules()) {
       const text = readRule(name);
       const marker = markers[name];
       if (!marker) throw new Error(`missing marker for ${name}`);
       expect(text.length).toBeGreaterThan(400);
       expect(text).toContain(marker);
+      expect(text).not.toContain("placeholder");
     }
     for (const name of ["effects", "hi-detail", "landscape"]) {
-      const text = readRule(name);
-      expect(text).toContain("placeholder");
-      expect(text).toContain(`rules://${name}`);
+      expect(readRule(name)).toContain("**(est.)**");
     }
     for (const tool of [
       "get_ascii",
-      "draw_ascii",
+      "get_screenshot",
       "validate_sprite",
-      "apply_palette_preset",
-      "palette_lock",
-      "palette_ramp",
-      "palette_analyze",
-      "recolor_shade",
-      "snap_to_palette",
-      "1024",
+      "preview_tiled",
       "generate_particles",
       "scene_layers",
       "tileable",
+      "256x256",
+      "1024",
       "rules://landscape",
       "rules://hi-detail",
       "rules://effects",
     ]) {
       expect(readRule("workflow")).toContain(tool);
     }
+    expect(readRule("landscape")).toContain("preview_tiled");
+    expect(readRule("hi-detail")).toContain("256x256");
+    expect(readRule("effects")).toContain("generate_particles");
     expect(readRule("workflow")).not.toContain("Planned");
+    expect(readRule("critique")).toContain("RUBRIC:");
     expect(readRule("sources")).toContain("Sources Consulted");
     expect(listRules()).not.toContain("sources");
     expect(RULE_PROMPTS.map((prompt) => prompt.rule).sort()).toEqual([

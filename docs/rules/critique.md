@@ -46,3 +46,52 @@ VERDICT: DONE (overall >= 7, no category < 5, no auto-fail) | REVISE | STOP (rou
 ```
 - Every fix must be actionable by an agent: say what to change, where, and to which palette color or shape.
 - Don't propose a fix that breaks another rule in `core.md`.
+
+---
+
+## Which rubric to use
+- **Sprite rubric (above):** a single character, prop or icon, 64 px or under on its longest side.
+- **Scene rubric:** a background, environment, tileset or any image with a horizon or 2+ depth planes.
+- **Hi-detail rubric:** a single subject 128 px or more (portrait, illustration, large sprite). A scene always uses the Scene rubric. If it contains a hi-detail subject, replace its TX score with the average of hi-detail M and D.
+- **Effects rubric:** an image whose main deliverable is an effect or particle animation. If effects are added to a scene or sprite, score that piece with its own rubric and add the X row, which replaces 10% taken from its largest category.
+- Auto-fail conditions above apply to every rubric.
+
+## Scene rubric (landscape.md)
+| # | Category | Weight | Check |
+|---|---|---|---|
+| CO | Composition | 20% | One focal point near a thirds point; off-center horizon; leading lines; quiet areas ≥30% |
+| DE | Depth | 20% | 3+ planes; contrast, saturation and detail step down with distance; far planes shift toward the sky hue |
+| LI | Light and time of day | 15% | One key light; every material matches the time of day; shadows have consistent direction and hue |
+| PA | Palette | 15% | One shared palette within budget; ramps disciplined; no near-duplicates |
+| TX | Texture and cleanliness | 15% | Simplified repeated clusters; no noise or speckle; no orphans; busy areas beside quiet ones |
+| PR | Perspective and tiling | 15% | One projection; clean slopes (2:1 iso); tiles and parallax wrap seamlessly; whole-pixel scroll |
+- Scene auto-fail (cap 3): mixed projections; a visible tile seam or loop pop; a non-integer canvas scale when integer scale was required.
+- Anchors: **3** flat, with no depth or focal point and noisy texture. **5** depth present but uneven, with a weak focal point or some noise. **7** clear planes, a focal point, consistent light, clean tiles. **9** strong mood and depth with an economical palette; everything supports the focal point.
+
+## Hi-detail rubric (hi-detail.md)
+| # | Category | Weight | Check |
+|---|---|---|---|
+| S | Silhouette and gesture | 15% | Reads at 1x and as a thumbnail; anatomy and proportion pass the core checks |
+| L | Light and form | 20% | One light; big value masses survive the detail; no pillow shading or banding |
+| M | Materials | 20% | Metal, cloth, hair, skin, wood and stone each follow their rules and are distinguishable at 1x |
+| D | Detail hierarchy and clusters | 20% | Focal area has the most detail; rest areas present; clusters large and clean; orphan budget respected |
+| P | Palette and AA | 15% | Within budget; monotonic hue-shifted ramps; AA interior only (outer only on a known background); dither regular and sparse |
+| F | Faces and hands (if present; otherwise split its weight between L and D) | 10% | Proportion checks; eyes are the focal point; hands blocked as a mass, fingers ≥2 px |
+- Hi-detail auto-fail (cap 3): photo-like gradients with no ramp structure, filter blur, or individual pixels no longer visible at the target scale.
+- Anchors: **3** noisy or photo-like, mush at 1x. **5** good forms but detail is uniform or noisy, some materials alike. **7** clear hierarchy, distinct materials, clean clusters. **9** every area intentional; striking at 1x and rewarding up close.
+
+## Effects rubric (effects.md)
+| # | Category | Weight | Check |
+|---|---|---|---|
+| MO | Motion | 25% | Whole-pixel steps; consistent speed per layer; believable arcs, gravity, drift; wind consistent |
+| LO | Loop and wrap | 20% | No seam at the loop end or the canvas edges; staggered starts; no visible repeat within 3 plays |
+| DP | Depth | 15% | Near particles bigger, faster and brighter; far ones smaller, slower and paler; layers don't sync |
+| SH | Shape and cleanliness | 15% | Particles keep readable shapes; fade by palette steps or shrinking; no speckle noise |
+| CL | Color and integration | 15% | Scene palette; emitters brightest; no unwanted alpha; doesn't hide the subject |
+| TI | Timing | 10% | Frame counts and ms match effects.md or the brief; one-shots end cleanly |
+- Effects auto-fail (cap 3): a loop pop or edge seam; particles on art layers; semi-transparency the brief didn't allow.
+- Anchors: **3** jittery, synchronized, or seams visible. **5** moves correctly but flat (no depth) or obviously repeating. **7** layered depth, clean loop, consistent wind. **9** natural, non-repeating feel; perfectly integrated with the scene's light.
+- X row (when added to another rubric): score MO, LO and CL together as one 1–10 value.
+
+## Output format for scene, hi-detail and effects
+Same strict format as the sprite rubric. Replace the `SCORES:` line with that rubric's category codes, for example `SCORES: CO=_ DE=_ LI=_ PA=_ TX=_ PR=_ OVERALL=_/10`, and add `RUBRIC: sprite|scene|hi-detail|effects` as the first line.
