@@ -276,7 +276,9 @@ return function(handlers, util)
       args.dataFilename = util.normalizePath(params.dataPath)
       args.dataFormat = SpriteSheetDataFormat and SpriteSheetDataFormat.JSON_ARRAY or nil
     end
-    app.command.ExportSpriteSheet(args)
+    util.withReferencesHidden(sprite, function()
+      app.command.ExportSpriteSheet(args)
+    end)
     return {
       path = params.path,
       layout = layout,
