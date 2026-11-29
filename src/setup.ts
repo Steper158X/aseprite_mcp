@@ -8,7 +8,7 @@ import { loadOrCreateBridgeConfig, resolveListenPort, type BridgeLocalConfig } f
 import { spawnCapture } from "./process-utils.ts";
 import { steamAsepriteCandidates } from "./steam-libraries.ts";
 
-export type McpClientTarget = "cursor" | "claude" | "antigravity" | "print";
+export type McpClientTarget = "cursor" | "claude" | "antigravity" | "pi" | "print";
 
 export interface SetupOptions {
   clients?: McpClientTarget[];
@@ -290,6 +290,10 @@ function antigravityConfigPath(): string {
   return join(homedir(), ".gemini", "config", "mcp_config.json");
 }
 
+export function piConfigPath(): string {
+  return join(homedir(), ".pi", "agent", "mcp.json");
+}
+
 export async function runSetup(options: SetupOptions = {}): Promise<SetupResult> {
   const clients = options.clients?.length ? options.clients : (["print"] as McpClientTarget[]);
   const dryRun = Boolean(options.dryRun);
@@ -341,6 +345,13 @@ export async function runSetup(options: SetupOptions = {}): Promise<SetupResult>
       continue;
     }
 
+    if (client === "pi") {
+      const path = piConfigPath();
+      mergeMcpConfig(path, serverEntry, dryRun);
+      configsWritten.push(dryRun ? `(dry-run) ${path}` : path);
+      continue;
+    }
+
     const path = client === "claude" ? claudeConfigPath() : antigravityConfigPath();
     mergeMcpConfig(path, serverEntry, dryRun);
     configsWritten.push(dryRun ? `(dry-run) ${path}` : path);
@@ -387,6 +398,7 @@ export async function runSetupCli(argv: string[]): Promise<void> {
     if (arg === "--cursor") clients.push("cursor");
     else if (arg === "--claude") clients.push("claude");
     else if (arg === "--antigravity") clients.push("antigravity");
+    else if (arg === "--pi") clients.push("pi");
     else if (arg === "--print") clients.push("print");
     else if (arg === "--skip-plugin") skipPlugin = true;
     else if (arg === "--dry-run") dryRun = true;
@@ -425,7 +437,8 @@ Options:
                         also removes aseprite from the other Cursor path to avoid dual port-7777 servers
   --claude              Write/merge Claude Desktop MCP config
   --antigravity         Write/merge Antigravity (~/.gemini) MCP config
-  --print               Print MCP JSON snippet (default if no client flags)
+  --pi                  Write/merge pi (~/.pi/agent/mcp.json). Same mcpServers shape.
+  --print               Print the mcpServers JSON for any other client (default)
   --aseprite <path>     Path to Aseprite executable (or .app on macOS)
   --skip-plugin         Do not install the Aseprite extension
   --command <cmd>       Override MCP command (default: auto-detect)

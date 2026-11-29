@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { startupMessage } from "../src/bridge-config.ts";
 import {
   cursorConfigTargets,
   normalizeAsepritePath,
+  piConfigPath,
   removeAsepriteFromMcpConfig,
 } from "../src/setup.ts";
 
@@ -95,5 +97,20 @@ describe("removeAsepriteFromMcpConfig", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("pi and startup log", () => {
+  test("pi uses ~/.pi/agent/mcp.json", () => {
+    expect(piConfigPath()).toBe(join(homedir(), ".pi", "agent", "mcp.json"));
+  });
+
+  test("startup message names the config file and omits the token", () => {
+    const token = "super-secret-token";
+    const message = startupMessage(7777, "/tmp/aseprite-mcp/bridge.json");
+    expect(message).toContain("http://127.0.0.1:7777/");
+    expect(message).toContain("/tmp/aseprite-mcp/bridge.json");
+    expect(message).not.toContain("token=");
+    expect(message).not.toContain(token);
   });
 });
