@@ -124,7 +124,7 @@ export function registerSpriteTools(server: McpServer, router: Router): void {
     "save_sprite",
     {
       description:
-        "Save the active sprite, or export a copy. png/jpg/bmp/tga write one frame and leave the document filename alone. gif/webp write every frame unless frame is set. No save dialogs.",
+        "Save the active sprite, or export a copy. png/jpg/bmp/tga write one frame and leave the document filename alone. gif/webp write every frame unless frame is set. Format option dialogs stay closed. gif/webp loop by default.",
       inputSchema: {
         path: z
           .string()
@@ -137,13 +137,18 @@ export function registerSpriteTools(server: McpServer, router: Router): void {
           .min(1)
           .optional()
           .describe("1-based frame to export. Omit for the active frame, or every frame of a gif/webp."),
+        loop: z
+          .boolean()
+          .optional()
+          .describe("Animation loop for gif and webp. Defaults to true."),
       },
     },
-    async ({ path, frame }) => {
+    async ({ path, frame, loop }) => {
       try {
         const params: Record<string, unknown> = {};
         if (path !== undefined) params.path = assertPathAllowed(path);
         if (frame !== undefined) params.frame = frame;
+        if (loop !== undefined) params.loop = loop;
         return await runBackendTool(router, "save_sprite", params, {
           mutating: true,
           toolName: "save_sprite",

@@ -61,4 +61,46 @@ if not saved.saved or saved.frames ~= "single" or not app.fs.isFile(out) then
   fail("png export did not write a single frame")
 end
 
+-- A tagged animation is what makes GIF Options and the tags warning appear
+-- in the GUI. Batch mode (-b) has no UI, so this checks the file, the
+-- filename, and that show_alert is restored. Run the same script from
+-- File > Scripts inside Aseprite to confirm no dialog opens.
+sprite:newFrame()
+local tagAll = sprite:newTag(1, #sprite.frames)
+tagAll.name = "all"
+local gifAlert = app.preferences.gif.show_alert
+local gifLoop = app.preferences.gif.loop
+local tagAlert = app.preferences.save_file.show_file_format_doesnt_support_alert
+app.preferences.gif.show_alert = true
+app.preferences.gif.loop = false
+app.preferences.save_file.show_file_format_doesnt_support_alert = true
+
+local gifOut = app.fs.joinPath(app.fs.userConfigPath, "aseprite-mcp-smoke.gif")
+local gifSaved = handlers.save_sprite({ path = gifOut })
+if sprite.filename ~= filename then
+  fail("gif export changed the document filename")
+end
+if not gifSaved.saved or gifSaved.frames ~= "all" or gifSaved.loop ~= true or not app.fs.isFile(gifOut) then
+  fail("gif export did not write every frame with loop on")
+end
+if app.preferences.gif.show_alert ~= true then
+  fail("gif export left show_alert off")
+end
+if app.preferences.gif.loop ~= false then
+  fail("gif export did not restore the loop preference")
+end
+if app.preferences.save_file.show_file_format_doesnt_support_alert ~= true then
+  fail("gif export left the tags warning off")
+end
+
+local pngAll = app.fs.joinPath(app.fs.userConfigPath, "aseprite-mcp-smoke-frame.png")
+local pngSaved = handlers.save_sprite({ path = pngAll })
+if sprite.filename ~= filename or not pngSaved.saved or pngSaved.frames ~= "single" or not app.fs.isFile(pngAll) then
+  fail("png export of a tagged sprite failed")
+end
+
+app.preferences.gif.show_alert = gifAlert
+app.preferences.gif.loop = gifLoop
+app.preferences.save_file.show_file_format_doesnt_support_alert = tagAlert
+
 print("aseprite-bridge-smoke ok")
