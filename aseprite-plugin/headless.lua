@@ -36,7 +36,7 @@ local okMain, errMain = pcall(function()
   end
   if req.allowLua == true then
     local key = req.luaKey
-    if (type(key) ~= "string" or key == "") and type(req.params) == "table" then
+    if (type(key) ~= "string" or key == "") and util.isTableLike(req.params) then
       key = req.params.luaKey
     end
     util.luaKey = type(key) == "string" and key or ""
@@ -120,10 +120,10 @@ local okMain, errMain = pcall(function()
     if type(resultOrErr.fg) == "string" then state.fg = resultOrErr.fg end
     if type(resultOrErr.bg) == "string" then state.bg = resultOrErr.bg end
   end
-  if state.fg == nil and type(req.state) == "table" and type(req.state.fg) == "string" then
+  if state.fg == nil and util.isTableLike(req.state) and type(req.state.fg) == "string" then
     state.fg = req.state.fg
   end
-  if state.bg == nil and type(req.state) == "table" and type(req.state.bg) == "string" then
+  if state.bg == nil and util.isTableLike(req.state) and type(req.state.bg) == "string" then
     state.bg = req.state.bg
   end
 
