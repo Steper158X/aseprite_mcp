@@ -273,6 +273,8 @@ origin 0 0
 
 `scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
+`filmstrip` places frames side by side. `onion_preview` tints the previous frame cool and the next frame warm under the current frame. `pose_templates` draws idle, walk, run, or attack stick guides at 16, 32, or 64. `apply_timing_preset` sets the frame durations from the animation rules.
+
 `outline` draws an outer, inner, or shadow-side edge. `dither` fills a region with a 2x2 or 4x4 pattern between two colors. Drawing tools take `selection`, `scopeRect`, or `mask` to limit the change.
 
 `set_brief` stores the size, palette, view, light direction, outline style, and subject on the sprite. `get_brief` reads it back. `add_reference_layer` imports a picture as a locked, faint layer that stays out of exports. `compare_reference` shows the art and that reference side by side.
