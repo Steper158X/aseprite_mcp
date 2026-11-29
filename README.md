@@ -60,7 +60,7 @@ You can skip Node.js if you use a [GitHub Release zip](#alternative-install--rel
 
 ## Recommended install — npm
 
-The package `@steper158x/aseprite_mcp` is published on npm. You do not clone this repository for the usual install.
+The package `@steper158x/aseprite_mcp` is published on npm. You do not clone this repository for the usual install. The published program is one file, so installing it does not add `@modelcontextprotocol/sdk`, `ws`, or `zod`.
 
 ### 1. Install Node.js (if you do not have it)
 
@@ -273,7 +273,7 @@ origin 0 0
 
 `scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
-The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-workflow`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. `docs/rules/sources.md` is a maintainer reading list and is not served.
+The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-core`, `pixel-art-workflow`, `pixel-art-animation`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. `docs/rules/sources.md` is a maintainer reading list and is not served.
 
 ---
 

@@ -34,12 +34,20 @@ await esbuild.build({
   platform: "node",
   format: "esm",
   target: "node20",
-  // Keep npm dependencies external. Bundling `ws` into ESM breaks its dynamic
-  // require() of Node builtins ("Dynamic require of events is not supported").
-  packages: "external",
+  // Bundle every runtime package so the published tarball has no dependencies.
+  // Optional native addons (bufferutil, utf-8-validate) stay external: `ws`
+  // loads them inside try/catch and falls back to pure JS when they are absent.
+  external: ["bufferutil", "utf-8-validate"],
   // cli-main.ts already starts with a shebang. Drop that copy and emit one banner
-  // so the bundle has a single hashbang line Node will accept.
-  banner: { js: "#!/usr/bin/env node" },
+  // so the bundle has a single hashbang line Node will accept. `require` is the
+  // CommonJS helper esbuild emits for packages such as `ws`.
+  banner: {
+    js: [
+      "#!/usr/bin/env node",
+      "import { createRequire } from 'node:module';",
+      "const require = createRequire(import.meta.url);",
+    ].join("\n"),
+  },
   plugins: [
     {
       name: "strip-entry-shebang",
