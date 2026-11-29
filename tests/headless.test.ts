@@ -385,7 +385,8 @@ describe("Router mode selection", () => {
         ws.addEventListener("error", () => reject(new Error("socket failed")));
       });
       ws.close();
-      await Bun.sleep(30);
+      const deadline = Date.now() + 2000;
+      while (bridge.isConnected && Date.now() < deadline) await Bun.sleep(10);
       expect(bridge.everConnected).toBe(true);
       expect(bridge.isConnected).toBe(false);
 

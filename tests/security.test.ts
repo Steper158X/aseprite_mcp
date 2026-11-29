@@ -214,7 +214,9 @@ describe("auto mode after a blink", () => {
         ws.addEventListener("error", () => reject(new Error("socket failed")));
       });
       ws.close();
-      await Bun.sleep(20);
+      const deadline = Date.now() + 2000;
+      while (bridge.isConnected && Date.now() < deadline) await Bun.sleep(10);
+      expect(bridge.isConnected).toBe(false);
       const router = new Router({
         mode: "auto",
         bridge,
