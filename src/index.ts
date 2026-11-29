@@ -28,6 +28,7 @@ import { registerCraftTools } from "./tools/craft.ts";
 import { registerMakeTools } from "./tools/make.ts";
 import { registerMotionTools } from "./tools/motion.ts";
 import { registerCritiqueTools } from "./tools/critique.ts";
+import { registerNounTools } from "./tools/group.ts";
 import { registerStatusTools } from "./tools/status.ts";
 
 export async function startMcpServer(): Promise<void> {
@@ -123,6 +124,7 @@ export async function startMcpServer(): Promise<void> {
   if (process.env.ASEPRITE_MCP_ALLOW_LUA === "1") {
     registerLuaTools(mcp, router);
   }
+  registerNounTools(mcp);
 
   const transport = new StdioServerTransport();
   let closing = false;

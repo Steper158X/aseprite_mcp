@@ -3,8 +3,8 @@ import { z } from "zod";
 import type { Router } from "../backend.ts";
 import { ditherPixels, outlinePixels } from "../craft.ts";
 import { MAX_RASTER_PIXELS } from "../raster.ts";
-import { RULES_CORE_NOTE } from "../rules.ts";
 import { hexColorSchema, layerFrameShape, runBackendTool, toolError } from "./common.ts";
+import { registerAction } from "./group.ts";
 import { guardColors } from "./palette-guard.ts";
 import { readRegion } from "./pixel-art.ts";
 import { clipDraw, resolveScope, scopePayload, scopeShape } from "./scope.ts";
@@ -14,20 +14,17 @@ function numberField(value: unknown, fallback = 0): number {
 }
 
 export function registerCraftTools(server: McpServer, router: Router): void {
-  server.registerTool(
-    "outline",
-    {
-      description:
-        "Draw a 1px outline. outer rings the opaque pixels. inner recolors the opaque edge. sel-out rings only the bottom and right edges, for light from the top-left. Pass a color, or omit it to use the next darker palette color. selection, scopeRect, or mask limits the change. " +
-        RULES_CORE_NOTE,
-      inputSchema: {
+  registerAction(server, {
+    noun: "draw",
+    action: "outline",
+    name: "outline",
+    shape: {
         mode: z.enum(["outer", "inner", "sel-out"]).describe("Which edge to outline"),
         color: hexColorSchema.optional().describe("Outline color. Omit to use the next darker palette color."),
         ...scopeShape,
         ...layerFrameShape,
-      },
     },
-    async ({ mode, color, selection, scopeRect, mask, layer, frame }) => {
+    run: async ({ mode, color, selection, scopeRect, mask, layer, frame }) => {
       try {
         const scope = await resolveScope(router, { selection, scopeRect, mask });
         const { result } = await router.call<Record<string, unknown>>("get_sprite_info", {});
@@ -60,24 +57,21 @@ export function registerCraftTools(server: McpServer, router: Router): void {
         return toolError(err);
       }
     },
-  );
+  });
 
-  server.registerTool(
-    "dither",
-    {
-      description:
-        "Fill a region with an ordered 2x2 or 4x4 dither between two colors. mix is the share of the first color, from 0 to 1. selection, scopeRect, or mask limits the fill. " +
-        RULES_CORE_NOTE,
-      inputSchema: {
+  registerAction(server, {
+    noun: "draw",
+    action: "dither",
+    name: "dither",
+    shape: {
         pattern: z.enum(["2x2", "4x4"]).describe("Bayer pattern"),
         colorA: hexColorSchema.describe("First color"),
         colorB: hexColorSchema.describe("Second color"),
         mix: z.number().min(0).max(1).optional().describe("Share of colorA (default 0.5)"),
         ...scopeShape,
         ...layerFrameShape,
-      },
     },
-    async ({ pattern, colorA, colorB, mix, selection, scopeRect, mask, layer, frame }) => {
+    run: async ({ pattern, colorA, colorB, mix, selection, scopeRect, mask, layer, frame }) => {
       try {
         const scope = await resolveScope(router, { selection, scopeRect, mask });
         const { result } = await router.call<Record<string, unknown>>("get_sprite_info", {});
@@ -111,5 +105,5 @@ export function registerCraftTools(server: McpServer, router: Router): void {
         return toolError(err);
       }
     },
-  );
+  });
 }
