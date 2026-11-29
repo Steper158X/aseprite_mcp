@@ -273,6 +273,8 @@ origin 0 0
 
 `scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
+`new_sprite_from_template` starts a 16, 32, or 64 character, a 320x180 scene, or a 16 or 32 tile, with a palette, layers, and a brief. `create_tile_grid`, `check_tile_seams`, and `export_tilesheet` build and check a tile grid. `draw_text_bitmap` draws printable ASCII in a 3x5 or 5x7 font.
+
 `filmstrip` places frames side by side. `onion_preview` tints the previous frame cool and the next frame warm under the current frame. `pose_templates` draws idle, walk, run, or attack stick guides at 16, 32, or 64. `apply_timing_preset` sets the frame durations from the animation rules.
 
 `outline` draws an outer, inner, or shadow-side edge. `dither` fills a region with a 2x2 or 4x4 pattern between two colors. Drawing tools take `selection`, `scopeRect`, or `mask` to limit the change.
