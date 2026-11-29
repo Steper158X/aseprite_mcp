@@ -19,11 +19,19 @@ export type ServedRule = (typeof SERVED_RULES)[number];
 
 export const RULES_CORE_NOTE = "Follow rules://core.";
 
+export const CRITIQUE_PREAMBLE = [
+  "You are a separate reviewer. Do not draw in this pass.",
+  "Score every category from 1 to 10 and cite a coordinate or a frame for each fault.",
+  "Ship only when the overall score is at least 7, no category is under 5, and nothing auto-fails.",
+  "Stop after 3 fix rounds.",
+].join(" ");
+
 export const RULE_PROMPTS: {
   name: string;
   rule: ServedRule;
   title: string;
   description: string;
+  preamble?: string;
 }[] = [
   {
     name: "pixel-art-core",
@@ -47,7 +55,9 @@ export const RULE_PROMPTS: {
     name: "pixel-art-critique",
     rule: "critique",
     title: "Pixel art critique",
-    description: "Load the critique checklist from rules://critique.",
+    description:
+      "Reviewer prompt. Score each category from 1 to 10 with coordinates. Ship at an overall of at least 7 with no category under 5. Stop after 3 fix rounds. Loads rules://critique.",
+    preamble: CRITIQUE_PREAMBLE,
   },
   {
     name: "pixel-art-landscape",
@@ -97,4 +107,11 @@ export function readRule(name: string): string {
   } catch {
     throw new Error(`Missing rule file docs/rules/${name}.md`);
   }
+}
+
+export function promptBody(name: string): string {
+  const prompt = RULE_PROMPTS.find((item) => item.name === name);
+  if (!prompt) throw new Error(`Unknown prompt "${name}"`);
+  const body = readRule(prompt.rule);
+  return prompt.preamble ? `${prompt.preamble}\n\n${body}` : body;
 }

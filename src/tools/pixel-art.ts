@@ -62,7 +62,7 @@ async function resolveArea(router: Router, rect: Rect | undefined): Promise<Area
   };
 }
 
-async function readRegion(
+export async function readRegion(
   router: Router,
   area: Rect,
   opts: { layer?: string; frame?: number },

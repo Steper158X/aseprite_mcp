@@ -273,6 +273,8 @@ origin 0 0
 
 `scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
+`critique_sprite` returns a 1x screenshot, a fit screenshot, the validate issues, and the rubric that matches the canvas (sprite, scene, hi-detail, or effects). The `pixel-art-critique` prompt asks a separate reviewer to score each category from 1 to 10 with coordinates. Ship when the overall is at least 7 and no category is under 5. Stop after 3 fix rounds.
+
 The pixel-art rules live in `docs/rules/`. The server exposes `rules://core`, `rules://workflow`, `rules://animation`, `rules://critique`, `rules://landscape`, `rules://hi-detail`, and `rules://effects`, plus the prompts `pixel-art-core`, `pixel-art-workflow`, `pixel-art-animation`, `pixel-art-critique`, `pixel-art-landscape`, `pixel-art-hi-detail`, and `pixel-art-effects`. `docs/rules/sources.md` is a maintainer reading list and is not served.
 
 ---

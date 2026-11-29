@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { listRules, readRule, RULE_PROMPTS } from "../rules.ts";
+import { listRules, promptBody, readRule, RULE_PROMPTS } from "../rules.ts";
 
 export function registerRuleDocs(server: McpServer): void {
   for (const name of listRules()) {
@@ -26,7 +26,7 @@ export function registerRuleDocs(server: McpServer): void {
         messages: [
           {
             role: "user",
-            content: { type: "text", text: readRule(prompt.rule) },
+            content: { type: "text", text: promptBody(prompt.name) },
           },
         ],
       }),
