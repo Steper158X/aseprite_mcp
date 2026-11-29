@@ -25,6 +25,7 @@ import { registerSpriteTools } from "./tools/sprite.ts";
 import { registerCelTools } from "./tools/cels.ts";
 import { registerBriefTools } from "./tools/brief.ts";
 import { registerCraftTools } from "./tools/craft.ts";
+import { registerMakeTools } from "./tools/make.ts";
 import { registerMotionTools } from "./tools/motion.ts";
 import { registerCritiqueTools } from "./tools/critique.ts";
 import { registerStatusTools } from "./tools/status.ts";
@@ -115,6 +116,7 @@ export async function startMcpServer(): Promise<void> {
   registerBriefTools(mcp, router);
   registerCraftTools(mcp, router);
   registerMotionTools(mcp, router);
+  registerMakeTools(mcp, router);
   registerRuleDocs(mcp);
   registerInspectTools(mcp, router);
   registerCelTools(mcp, router);
