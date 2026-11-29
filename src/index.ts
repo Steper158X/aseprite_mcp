@@ -23,6 +23,7 @@ import { registerSceneTools } from "./tools/scene.ts";
 import { registerRuleDocs } from "./tools/rules.ts";
 import { registerSpriteTools } from "./tools/sprite.ts";
 import { registerCelTools } from "./tools/cels.ts";
+import { registerCritiqueTools } from "./tools/critique.ts";
 import { registerStatusTools } from "./tools/status.ts";
 
 export async function startMcpServer(): Promise<void> {
@@ -107,6 +108,7 @@ export async function startMcpServer(): Promise<void> {
   registerPaletteTools(mcp, router);
   registerPixelArtTools(mcp, router);
   registerSceneTools(mcp, router);
+  registerCritiqueTools(mcp, router);
   registerRuleDocs(mcp);
   registerInspectTools(mcp, router);
   registerCelTools(mcp, router);
