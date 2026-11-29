@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { tokenMatches } from "./bridge-config.ts";
+import { describePortOwner, formatPortConflict } from "./process-utils.ts";
 import { getBridgeToken } from "./protocol.ts";
 import type { AppWebSocket } from "./ws-types.ts";
 
@@ -225,7 +226,7 @@ export async function startHttpServer(options: StartHttpServerOptions): Promise<
         : "";
 
     if (code === "EADDRINUSE" || /EADDRINUSE|in use|listen/i.test(msg)) {
-      const conflict = `Port 127.0.0.1:${port} is already in use (another node aseprite-mcp / dist/bin.js process is likely listening). Refresh or stop the other MCP server in Cursor, kill the orphan node process, or set ASEPRITE_MCP_PORT. Closing Aseprite alone does not free this port. (${msg})`;
+      const conflict = formatPortConflict(port, msg, describePortOwner(port));
       console.error(`[aseprite-mcp] ${conflict}`);
       bridge.setListeningPort(port);
       bridge.setPortConflict(conflict);

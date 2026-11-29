@@ -55,8 +55,11 @@ export async function runBackendTool(
   opts?: { mutating?: boolean; toolName?: string },
 ): Promise<CallToolResult> {
   try {
-    const { mode, result } = await router.call(method, params, opts);
-    return jsonOk(mode, result);
+    const { mode, result, note } = await router.call(method, params, opts);
+    if (isRecord(result)) {
+      return jsonOk(mode, note ? { ...result, note } : result);
+    }
+    return jsonOk(mode, note ? { result, note } : result);
   } catch (err) {
     return toolError(err);
   }

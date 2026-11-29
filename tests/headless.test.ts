@@ -323,7 +323,7 @@ describe("Router mode selection", () => {
     }
   });
 
-  test("portConflict blocks auto mode and still allows headless mode", async () => {
+  test("portConflict uses headless in auto mode and still allows headless mode", async () => {
     const workdir = mkdtempSync(join(tmpdir(), "aseprite-router-conflict-"));
     try {
       const holder = new Bridge();
@@ -340,16 +340,30 @@ describe("Router mode selection", () => {
       });
 
       const autoRouter = new Router({ mode: "auto", bridge, live, headless });
-      expect(() => autoRouter.resolveBackend()).toThrow(/already in use/i);
+      expect(autoRouter.resolveBackend().kind).toBe("headless");
       const autoStatus = await autoRouter.getStatus();
-      expect(autoStatus.activeBackend).toBeNull();
-      expect(autoStatus.portConflict).not.toBeNull();
+      expect(autoStatus.activeBackend).toBe("headless");
+      expect(autoStatus.portConflict).toMatch(/already in use/i);
+      expect(autoStatus.note).toMatch(/headless/);
+      const ping = await autoRouter.ping();
+      expect(ping.mode).toBe("headless");
+      expect(ping.body.activeBackend).toBe("headless");
+      expect(ping.body.portConflict).toBe(autoStatus.portConflict);
 
       const headlessRouter = new Router({ mode: "headless", bridge, live, headless });
       expect(headlessRouter.resolveBackend().kind).toBe("headless");
 
       const liveRouter = new Router({ mode: "live", bridge, live, headless });
       expect(() => liveRouter.resolveBackend()).toThrow(/already in use/i);
+
+      const blocked = new Router({ mode: "auto", bridge, live, headless: null });
+      const blockedStatus = await blocked.getStatus();
+      expect(blockedStatus.activeBackend).toBeNull();
+      const blockedPing = await blocked.ping();
+      expect(blockedPing.body.hasActiveSprite).toBe(false);
+      expect(blockedPing.body.activeBackend).toBeNull();
+      expect(blockedPing.body.portConflict).toBe(blockedStatus.portConflict);
+      expect(String(blockedStatus.portConflict)).toMatch(/ASEPRITE_MCP_PORT/);
 
       holder.stop();
       bridge.stop();

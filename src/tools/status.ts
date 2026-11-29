@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Router } from "../backend.ts";
-import { jsonOk, runBackendTool } from "./common.ts";
+import { jsonOk, toolError } from "./common.ts";
 
 export function registerStatusTools(server: McpServer, router: Router): void {
   server.registerTool(
@@ -21,6 +21,13 @@ export function registerStatusTools(server: McpServer, router: Router): void {
       description:
         "Ping the active Aseprite backend to verify responsiveness and check whether a sprite is open.",
     },
-    async () => runBackendTool(router, "ping", {}),
+    async () => {
+      try {
+        const ping = await router.ping();
+        return jsonOk(ping.mode, ping.body);
+      } catch (err) {
+        return toolError(err);
+      }
+    },
   );
 }
