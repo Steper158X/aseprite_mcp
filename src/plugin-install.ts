@@ -1,6 +1,6 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pluginRoot } from "./paths.ts";
 
 export function extensionsBaseDir(): string {
@@ -18,20 +18,26 @@ export function extensionsBaseDir(): string {
   return join(home, ".config", "aseprite", "extensions");
 }
 
-export function installPlugin(sourceDir = pluginRoot()): string {
+export function installPlugin(
+  sourceDir = pluginRoot(),
+  targetDir = join(extensionsBaseDir(), "aseprite-mcp-bridge"),
+): string {
   if (!existsSync(sourceDir)) {
     throw new Error(`Plugin source directory not found: ${sourceDir}`);
   }
 
-  const extensionsBase = extensionsBaseDir();
-  const targetDir = join(extensionsBase, "aseprite-mcp-bridge");
+  const prefPath = join(targetDir, "__pref.lua");
+  const savedPref = existsSync(prefPath) ? readFileSync(prefPath) : null;
 
-  mkdirSync(extensionsBase, { recursive: true });
+  mkdirSync(dirname(targetDir), { recursive: true });
   rmSync(targetDir, { recursive: true, force: true });
   cpSync(sourceDir, targetDir, {
     recursive: true,
     filter: (source) => !source.replace(/\\/g, "/").endsWith("/bridge.local.json"),
   });
+  if (savedPref) {
+    writeFileSync(prefPath, savedPref);
+  }
   return targetDir;
 }
 
