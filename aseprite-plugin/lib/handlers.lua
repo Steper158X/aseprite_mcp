@@ -1143,6 +1143,85 @@ return function(util)
     return { path = path, width = out.width, height = out.height, frame = index }
   end
 
+  local function writePreview(sprite, image, params)
+    if not params or type(params.outPath) ~= "string" or params.outPath == "" then
+      error("outPath is required")
+    end
+    local path = util.normalizePath(params.outPath)
+    local ok = image:saveAs(path)
+    if not ok and not app.fs.isFile(path) then
+      error("Failed to write preview: " .. path)
+    end
+    return path
+  end
+
+  function handlers.filmstrip(params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    local limit = #sprite.frames
+    if params and type(params.limit) == "number" then
+      limit = math.max(1, math.min(16, math.floor(params.limit)))
+    end
+    limit = math.min(limit, #sprite.frames, 16)
+    local gap = 1
+    local out = Image(sprite.width * limit + gap * math.max(0, limit - 1), sprite.height, sprite.colorMode)
+    for i = 1, limit do
+      local frame = Image(sprite.width, sprite.height, sprite.colorMode)
+      frame:drawSprite(sprite, i)
+      out:drawImage(frame, Point((i - 1) * (sprite.width + gap), 0))
+    end
+    local path = writePreview(sprite, out, params)
+    return { path = path, width = out.width, height = out.height, frames = limit }
+  end
+
+  local function tintFrame(sprite, index, tint)
+    local frame = Image(sprite.width, sprite.height, sprite.colorMode)
+    frame:drawSprite(sprite, index)
+    local painted = Image(sprite.width, sprite.height, sprite.colorMode)
+    local keep = tint.keep or 0.35
+    for y = 0, sprite.height - 1 do
+      for x = 0, sprite.width - 1 do
+        local c = Color(frame:getPixel(x, y))
+        if c.alpha > 0 then
+          painted:drawPixel(x, y, Color {
+            r = math.floor(c.red * keep + tint.red * (1 - keep)),
+            g = math.floor(c.green * keep + tint.green * (1 - keep)),
+            b = math.floor(c.blue * keep + tint.blue * (1 - keep)),
+            a = 255,
+          })
+        end
+      end
+    end
+    return painted
+  end
+
+  function handlers.onion_preview(params)
+    local sprite = app.activeSprite or app.sprite
+    if not sprite then
+      error("No active sprite — open or create one")
+    end
+    local index = (params and type(params.frame) == "number") and math.floor(params.frame) or ((app.frame and app.frame.frameNumber) or 1)
+    if index < 1 or index > #sprite.frames then
+      error("frame out of range: " .. tostring(index))
+    end
+    local previous = (params and params.previous) or { red = 70, green = 110, blue = 180, keep = 0.35 }
+    local nextTint = (params and params.next) or { red = 180, green = 110, blue = 60, keep = 0.35 }
+    local out = Image(sprite.width, sprite.height, sprite.colorMode)
+    if index > 1 then
+      out:drawImage(tintFrame(sprite, index - 1, previous), Point(0, 0))
+    end
+    if index < #sprite.frames then
+      out:drawImage(tintFrame(sprite, index + 1, nextTint), Point(0, 0))
+    end
+    local current = Image(sprite.width, sprite.height, sprite.colorMode)
+    current:drawSprite(sprite, index)
+    out:drawImage(current, Point(0, 0))
+    local path = writePreview(sprite, out, params)
+    return { path = path, width = out.width, height = out.height, frame = index }
+  end
+
   local info = debug.getinfo(1, "S")
   local source = info and info.source or ""
   if source:sub(1, 1) == "@" then
