@@ -7,7 +7,7 @@ import { normalizeHex } from "../color.ts";
 import { palettePreset } from "../palette-presets.ts";
 import { MAX_RASTER_PIXELS } from "../raster.ts";
 import { RULES_CORE_NOTE } from "../rules.ts";
-import { asArray } from "../protocol.ts";
+import { asArray, assertPathAllowed } from "../protocol.ts";
 import { spriteTemplate, SPRITE_TEMPLATES, type SpriteTemplateName } from "../templates.ts";
 import { tileCells, tileGuidePixels, tileSeams } from "../tiles.ts";
 import { hexColorSchema, jsonOk, layerFrameShape, runBackendTool, toolError } from "./common.ts";
@@ -53,16 +53,18 @@ export function registerMakeTools(server: McpServer, router: Router): void {
         if (head && firstName && firstName !== head) {
           await router.call(
             "set_layer_props",
-            { name: firstName, newName: head },
+            { name: firstName, newName: head, ...(head === "guides" ? { role: "guide" } : {}) },
             { mutating: true, toolName: "new_sprite_from_template" },
           );
         }
         for (const name of rest) {
           await router.call("add_layer", { name }, { mutating: true, toolName: "new_sprite_from_template" });
         }
+        const artLayer = spec.layers.find((name) => name !== "guides");
+        if (artLayer) await router.call("set_active_layer", { name: artLayer });
         const data = writeBrief("", brief);
         await router.call("set_sprite_data", { data }, { mutating: true, toolName: "new_sprite_from_template" });
-        return jsonOk(created.mode, { template: spec.name, width: spec.width, height: spec.height, layers: spec.layers, brief });
+        return jsonOk(created.mode, { template: spec.name, width: spec.width, height: spec.height, layers: spec.layers, activeLayer: artLayer, brief });
       } catch (err) {
         return toolError(err);
       }
@@ -73,7 +75,7 @@ export function registerMakeTools(server: McpServer, router: Router): void {
     "create_tile_grid",
     {
       description:
-        "Create a new sprite tiled into equal cells and draw the grid on a guides layer. " + RULES_CORE_NOTE,
+        "Create a new sprite tiled into equal cells and draw the grid on a guides layer, which stays out of exports. Draw on Layer 1. " + RULES_CORE_NOTE,
       inputSchema: {
         columns: z.number().int().min(1).max(64),
         rows: z.number().int().min(1).max(64),
@@ -90,7 +92,11 @@ export function registerMakeTools(server: McpServer, router: Router): void {
           { width, height },
           { mutating: true, toolName: "create_tile_grid" },
         );
-        await router.call("add_layer", { name: "guides" }, { mutating: true, toolName: "create_tile_grid" });
+        await router.call(
+          "add_layer",
+          { name: "guides", role: "guide" },
+          { mutating: true, toolName: "create_tile_grid" },
+        );
         const pixels = tileGuidePixels(columns, rows, tile);
         for (let start = 0; start < pixels.length; start += MAX_RASTER_PIXELS) {
           await router.call(
@@ -99,6 +105,8 @@ export function registerMakeTools(server: McpServer, router: Router): void {
             { mutating: true, toolName: "create_tile_grid" },
           );
         }
+        const artLayer = asArray<Record<string, unknown>>((created.result as Record<string, unknown>).layers)[0]?.name;
+        if (typeof artLayer === "string") await router.call("set_active_layer", { name: artLayer });
         return jsonOk(created.mode, { width, height, tile, columns, rows, cells });
       } catch (err) {
         return toolError(err);
@@ -148,6 +156,7 @@ export function registerMakeTools(server: McpServer, router: Router): void {
     },
     async ({ path, tile }) => {
       try {
+        const allowed = assertPathAllowed(path);
         const { mode, result } = await router.call<Record<string, unknown>>("get_sprite_info", {});
         const width = numberField(result.width);
         const height = numberField(result.height);
@@ -156,11 +165,11 @@ export function registerMakeTools(server: McpServer, router: Router): void {
         }
         const saved = await router.call<Record<string, unknown>>(
           "save_sprite",
-          { path, copyOnly: true },
+          { path: allowed, copyOnly: true },
           { mutating: true, toolName: "export_tilesheet" },
         );
         return jsonOk(mode, {
-          path: saved.result.path ?? path,
+          path: saved.result.path ?? allowed,
           tile,
           columns: width / tile,
           rows: height / tile,

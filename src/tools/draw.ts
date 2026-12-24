@@ -5,6 +5,7 @@ import { MAX_RASTER_PIXELS, rasterizePixelArt } from "../raster.ts";
 import { hexColorSchema, layerFrameShape, runBackendTool, toolError } from "./common.ts";
 import { registerAction } from "./group.ts";
 import { guardColors } from "./palette-guard.ts";
+import { intersectRects } from "../scope.ts";
 import { clipDraw, resolveScope, scopePayload, scopeShape } from "./scope.ts";
 
 const MAX_PIXELS = MAX_RASTER_PIXELS;
@@ -268,7 +269,10 @@ export function registerDrawTools(server: McpServer, router: Router): void {
     run: async ({ rect, selection, scopeRect, mask, layer, frame }) => {
       try {
         const scope = await resolveScope(router, { selection, scopeRect, mask });
-        const clearRect = scope?.rect ?? rect;
+        const clearRect = rect && scope?.rect ? intersectRects(rect, scope.rect) : (scope?.rect ?? rect);
+        if (clearRect && (clearRect.width < 1 || clearRect.height < 1)) {
+          throw new Error("rect does not overlap the selection or scopeRect.");
+        }
         return await runBackendTool(
           router,
           "clear",

@@ -35,9 +35,8 @@ describe("grouped tools", () => {
     try {
       const listed = await client.listTools();
       const alias = listed.tools.find((tool) => tool.name === "sample_add");
-      const noun = listed.tools.find((tool) => tool.name === "sample");
       expect(alias?.description).toBe(aliasDescription("sample", "add"));
-      expect(JSON.stringify(alias?.inputSchema).length).toBeLessThan(JSON.stringify(noun?.inputSchema).length);
+      expect(Object.keys(alias?.inputSchema.properties ?? {})).toEqual(["name"]);
 
       const viaAlias = await client.callTool({ name: "sample_add", arguments: { name: "hero" } });
       const viaNoun = await client.callTool({ name: "sample", arguments: { action: "add", name: "hero" } });
