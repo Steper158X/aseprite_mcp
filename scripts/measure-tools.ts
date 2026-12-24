@@ -1,6 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { resolve } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
 const entry = resolve(repoRoot, "src", "cli-main.ts");
@@ -11,6 +13,8 @@ for (const [key, value] of Object.entries(process.env)) {
 env.ASEPRITE_MODE = "headless";
 env.ASEPRITE_MCP_PORT = String(22000 + Math.floor(Math.random() * 20000));
 env.ASEPRITE_MCP_RECONNECT_MS = "150";
+// A random port must not be written into the installed extension.
+env.APPDATA = env.HOME = mkdtempSync(join(tmpdir(), "aseprite-mcp-profile-"));
 
 const transport = new StdioClientTransport({
   command: process.execPath,

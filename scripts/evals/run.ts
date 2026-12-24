@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -73,6 +74,8 @@ async function main(): Promise<void> {
   env.ASEPRITE_MODE = env.ASEPRITE_MODE ?? "headless";
   env.ASEPRITE_MCP_PORT = String(21000 + Math.floor(Math.random() * 20000));
   env.ASEPRITE_MCP_RECONNECT_MS = "150";
+  // A random port must not be written into the installed extension.
+  env.APPDATA = env.HOME = mkdtempSync(join(tmpdir(), "aseprite-mcp-profile-"));
 
   const transport = new StdioClientTransport({
     command: process.execPath,
