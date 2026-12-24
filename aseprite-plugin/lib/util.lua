@@ -1,8 +1,20 @@
 local util = {}
 
+-- Aseprite's json.decode returns userdata, so request data is never a plain table.
 function util.isTableLike(v)
   local t = type(v)
   return t == "table" or t == "userdata"
+end
+
+-- Drop the "C:\\...\\util.lua:163: " prefixes that error() and rethrows add.
+function util.errorText(err)
+  local text = tostring(err)
+  local stripped = text:match("^[^\n]-%.lua:%d+: (.*)$")
+  while stripped do
+    text = stripped
+    stripped = text:match("^[^\n]-%.lua:%d+: (.*)$")
+  end
+  return text
 end
 
 function util.parseColor(hex)
@@ -69,14 +81,26 @@ function util.pixelValue(sprite, hex)
   end
 end
 
-function util.layerPath(layer)
-  local parts = { layer.name }
-  local parent = layer.parent
-  while parent and parent.isGroup do
-    table.insert(parts, 1, parent.name)
-    parent = parent.parent
+-- Walk down from the sprite. Reading layer.parent.isGroup instead would raise at the
+-- top level, where the parent is the Sprite and Aseprite rejects unknown fields.
+local function eachLayerPath(layers, fn, prefix)
+  for _, layer in ipairs(layers) do
+    local path = prefix and (prefix .. "/" .. layer.name) or layer.name
+    fn(layer, path)
+    if layer.isGroup then
+      eachLayerPath(layer.layers, fn, path)
+    end
   end
-  return table.concat(parts, "/")
+end
+
+function util.layerPath(layer)
+  local found = layer.name
+  eachLayerPath(layer.sprite.layers, function(candidate, path)
+    if candidate == layer then
+      found = path
+    end
+  end)
+  return found
 end
 
 function util.layerNameTaken(layers, name)
@@ -96,26 +120,17 @@ end
 
 function util.findLayerByName(layers, name)
   local matches = {}
-  local function walk(list)
-    for _, layer in ipairs(list) do
-      local path = util.layerPath(layer)
-      if path == name or layer.name == name then
-        table.insert(matches, layer)
-      end
-      if layer.isGroup then
-        walk(layer.layers)
-      end
+  local exact = {}
+  eachLayerPath(layers, function(layer, path)
+    if path == name then
+      table.insert(exact, layer)
     end
-  end
-  walk(layers)
-
-  if type(name) == "string" and name:find("/", 1, true) then
-    local exact = {}
-    for _, layer in ipairs(matches) do
-      if util.layerPath(layer) == name then
-        table.insert(exact, layer)
-      end
+    if path == name or layer.name == name then
+      table.insert(matches, layer)
     end
+  end)
+  -- A full path beats a bare name, so a root "hair" wins over "body/hair".
+  if #exact == 1 then
     matches = exact
   end
 
@@ -136,7 +151,7 @@ function util.resolveFrame(sprite, frameNum)
     error("frame must be a 1-based integer")
   end
   if frameNum < 1 or frameNum > #sprite.frames then
-    error("frame out of range: " .. tostring(frameNum) .. " (1.." .. tostring(#sprite.frames) .. ")")
+    error(string.format("frame out of range: %d (1..%d)", math.floor(frameNum), #sprite.frames))
   end
   return sprite.frames[frameNum]
 end
@@ -289,7 +304,7 @@ function util.layerMarker(layer)
     return nil
   end
   local ok, decoded = pcall(json.decode, layer.data)
-  if not ok or type(decoded) ~= "table" or type(decoded.asepriteMcp) ~= "table" then
+  if not ok or not util.isTableLike(decoded) or not util.isTableLike(decoded.asepriteMcp) then
     return nil
   end
   return decoded.asepriteMcp
@@ -297,7 +312,17 @@ end
 
 function util.isReferenceLayer(layer)
   local marker = util.layerMarker(layer)
-  return type(marker) == "table" and marker.role == "reference"
+  return marker ~= nil and marker.role == "reference"
+end
+
+function util.markLayer(layer, role)
+  layer.data = json.encode({ asepriteMcp = { role = role } })
+end
+
+-- References and drawing guides help while drawing and are not part of the art.
+function util.isHelperLayer(layer)
+  local marker = util.layerMarker(layer)
+  return marker ~= nil and (marker.role == "reference" or marker.role == "guide")
 end
 
 function util.eachLayer(layers, fn)
@@ -309,14 +334,13 @@ function util.eachLayer(layers, fn)
   end
 end
 
--- Reference layers stay in the .ase file and on screen, and drop out of exports.
 function util.allows(params)
   local rect = params and params.clipRect
   local mask = nil
-  if params and type(params.clipMask) == "table" then
+  if params and util.isTableLike(params.clipMask) then
     mask = {}
     for _, p in ipairs(params.clipMask) do
-      if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" then
+      if util.isTableLike(p) and type(p.x) == "number" and type(p.y) == "number" then
         mask[math.floor(p.x) .. ":" .. math.floor(p.y)] = true
       end
     end
@@ -343,10 +367,11 @@ function util.allows(params)
   end
 end
 
-function util.withReferencesHidden(sprite, fn)
+-- Helper layers stay in the .aseprite file and on screen, and drop out of exports.
+function util.withHelpersHidden(sprite, fn)
   local hidden = {}
   util.eachLayer(sprite.layers, function(layer)
-    if util.isReferenceLayer(layer) and layer.isVisible then
+    if util.isHelperLayer(layer) and layer.isVisible then
       layer.isVisible = false
       table.insert(hidden, layer)
     end

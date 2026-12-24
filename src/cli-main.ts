@@ -54,7 +54,12 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "setup") {
-    await runSetupCli(argv.slice(1));
+    try {
+      await runSetupCli(argv.slice(1));
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
+    }
     return;
   }
 

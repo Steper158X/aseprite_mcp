@@ -96,6 +96,7 @@ npx -y @steper158x/aseprite_mcp setup --cursor --aseprite "C:/full/path/to/Asepr
 ```
 
 4. Tell them to quit Aseprite completely and open it again. Confirm **Edit → Preferences → Extensions** shows **Aseprite MCP Bridge** enabled.
+   If Aseprite asks about running a script, they tick **Give full trust to this script** and allow it, once per file it asks about. Drawing calls time out while that window is open.
 5. Refresh MCP (Cursor) or fully restart the AI app (Claude Desktop).
 6. Run the §6 smoke test.
 
@@ -121,7 +122,7 @@ The MCP entry setup writes looks like this:
 
 Setup generates `ASEPRITE_MCP_TOKEN` and writes the same token and port into the Aseprite extension. Tell them to restart Aseprite after setup so the extension loads that file. Do not commit the token.
 
-Open/save/export stay inside the server's working directory unless `ASEPRITE_MCP_FS_ROOT` is set (`*` disables the sandbox).
+Open/save/export stay inside `filesRoot` (shown by `get_status`). That is the server's working directory, or `~/aseprite-mcp` when the app starts servers in a system folder, unless `ASEPRITE_MCP_FS_ROOT` is set (`*` disables the sandbox).
 
 **Do not** start by cloning or by `npm run build` unless the user already has this repository open and wants to run that checkout (§7), or `npx` fails and a release zip is the fallback (§8).
 
@@ -267,6 +268,8 @@ The release workflow (tags `v*`) publishes:
 | Extension missing / Disconnected | See **Disconnected** below. Also: Preferences → Extensions → enable bridge → restart Aseprite → File → MCP Bridge… → Connect while the AI app is open |
 | Port 7777 in use / connect fails after refresh | Almost always **two** `aseprite` MCP entries (project `.cursor/mcp.json` **and** `~/.cursor/mcp.json`) or an orphan Node process. Fix: `npx -y @steper158x/aseprite_mcp setup --cursor` (clears the duplicate), kill orphans, then refresh MCP once. Do **not** keep `aseprite` in both Cursor configs. Last resort: `ASEPRITE_MCP_PORT=7778` in MCP `env`, run setup again so the bridge file matches, then restart Aseprite. The extension reads the port and token from that file. |
 | `get_status` still says port in use after closing Aseprite | Closing Aseprite does **not** free 7777 (the MCP Node process owns it). Refresh the aseprite MCP server or kill the orphan process. |
+| `Aseprite request … timed out` | A dialog is open in Aseprite, usually the script trust question. Ask them to tick **Give full trust to this script** and allow it. |
+| `Aseprite is running extension …` | The server already updated the installed extension. Restart Aseprite so it loads. |
 | Headless does nothing | Fix `ASEPRITE_PATH` to the **executable**, not a folder |
 | Preview blank or Unauthorized | Start a chat that loads MCP, then open `previewUrl` from `get_status` (token is in the query string). |
 | `npm install` / `npm run build` fails | You are on the source path (§7). Stay in the repo root; Node ≥ 20; let `npm install` finish so `esbuild` is installed. |

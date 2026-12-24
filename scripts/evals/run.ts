@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -21,47 +22,34 @@ async function runBrief(
 ): Promise<EvalRow> {
   const dir = join(outDir, brief.id);
   mkdirSync(dir, { recursive: true });
+  const call = async (name: string, args: Record<string, unknown>): Promise<string> => {
+    const result = await client.callTool({ name, arguments: args });
+    const text = textOf(result as { content?: Array<{ type: string; text?: string }> });
+    if (result.isError) throw new Error(`${name}: ${text}`);
+    return text;
+  };
   try {
     if (brief.template) {
-      await client.callTool({
-        name: "new_sprite_from_template",
-        arguments: { template: brief.template, subject: brief.subject },
-      });
+      await call("new_sprite_from_template", { template: brief.template, subject: brief.subject });
     } else {
-      await client.callTool({
-        name: "new_sprite",
-        arguments: { width: brief.width, height: brief.height },
-      });
-      await client.callTool({
-        name: "set_brief",
-        arguments: {
-          width: brief.width,
-          height: brief.height,
-          palette: "dusk-5",
-          view: "front",
-          light: "top-left",
-          outline: "selective",
-          subject: brief.subject,
-        },
+      await call("new_sprite", { width: brief.width, height: brief.height });
+      await call("set_brief", {
+        width: brief.width,
+        height: brief.height,
+        palette: "dusk-5",
+        view: "front",
+        light: "top-left",
+        outline: "selective",
+        subject: brief.subject,
       });
     }
     if (brief.particles) {
-      await client.callTool({
-        name: "generate_particles",
-        arguments: { effect: brief.particles, frames: 4, count: 12 },
-      });
+      await call("generate_particles", { effect: brief.particles, frames: 4, count: 12 });
     }
-    const validated = await client.callTool({
-      name: "validate_sprite",
-      arguments: brief.rubric === "scene" ? { scene: true } : {},
-    });
-    const report = textOf(validated as { content?: Array<{ type: string; text?: string }> });
+    const report = await call("validate_sprite", brief.rubric === "scene" ? { scene: true } : {});
     writeFileSync(join(dir, "validate.json"), report);
-    const saved = await client.callTool({
-      name: "save_sprite",
-      arguments: { path: join(dir, "sprite.png"), copyOnly: true },
-    });
-    writeFileSync(join(dir, "save.json"), textOf(saved as { content?: Array<{ type: string; text?: string }> }));
+    const saved = await call("save_sprite", { path: join(dir, "sprite.png") });
+    writeFileSync(join(dir, "save.json"), saved);
     let issues = 0;
     try {
       const parsed = JSON.parse(report) as { issues?: unknown[] };
@@ -86,6 +74,8 @@ async function main(): Promise<void> {
   env.ASEPRITE_MODE = env.ASEPRITE_MODE ?? "headless";
   env.ASEPRITE_MCP_PORT = String(21000 + Math.floor(Math.random() * 20000));
   env.ASEPRITE_MCP_RECONNECT_MS = "150";
+  // A random port must not be written into the installed extension.
+  env.APPDATA = env.HOME = mkdtempSync(join(tmpdir(), "aseprite-mcp-profile-"));
 
   const transport = new StdioClientTransport({
     command: process.execPath,

@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.3.0
+
+Fixed
+
+- Every draw, layer, and palette call failed on a real Aseprite with `Field isGroup does not exist`, in headless mode after `new_sprite` and in live mode when a layer was named.
+- The grouped `draw` and `palette` tools rejected arrays, so `pixels`, `rows`, `mask`, and `colors` could only be sent through the old names.
+- `mask` was ignored by rect, line, ellipse, fill, and clear. `clear` ignored `scopeRect` when it also got `rect`. An empty mask now is an error instead of "edit everything".
+- Reference and guide layers leaked into PNG, sheet, and tilesheet exports, `compare_reference` always failed, and drawing after `add_reference_layer` hit the locked layer.
+- `link_cels` copied the cel instead of linking it.
+- Indexed sprites exported with wrong colors.
+- A sheet export or save that wrote nothing was reported as success. Unknown file extensions are refused.
+- `export_tilesheet` could write outside the allowed folder.
+- The selection was lost between headless calls. Two sessions shared one headless document. Tags accepted frames that do not exist. `duplicate_layer` lost opacity and blend mode.
+- The server kept running, and kept the port, after its client closed.
+- Relative paths failed when the app started the server in a system folder. They now start from `filesRoot`, which falls back to `~/aseprite-mcp`.
+- `setup --aseprite` with a wrong path is an error.
+
+Changed
+
+- `tools/list` shows 39 tools instead of 81. The old per-action names still work. `ASEPRITE_MCP_LIST_OLD_NAMES=1` lists them again.
+- The grouped tools reject arguments the action does not take. They used to ignore them.
+- An empty `mask` and an unknown save or sheet file extension are errors.
+- Guide layers from tile grids, templates, and pose guides stay out of exports.
+- Relative paths start from the allowed folder, `filesRoot` in `get_status`.
+- Each server process has its own headless document. A new session starts without the last one's sprite.
+- The server sends instructions to the model when it connects, and errors say what to do next.
+- The server updates an older installed Aseprite extension when it starts. Restart Aseprite to load it.
+- `filmstrip`, `onion_preview`, and `compare_reference` return pictures large enough to read.
+
 ## 0.2.2
 
 - The npm package bundles its runtime into `dist/bin.js` and publishes with no dependencies.

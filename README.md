@@ -108,6 +108,8 @@ Use `--claude`, `--antigravity`, or `--pi` instead of `--cursor` when that is yo
 
 Then **fully quit and reopen Aseprite**.
 
+The first time the extension runs, Aseprite may ask whether to trust its scripts. Tick **Give full trust to this script** and allow it, once for each file it asks about. Until you answer that window, drawing requests wait and then time out.
+
 Check: in Aseprite go to **Edit → Preferences → Extensions**. You should see **Aseprite MCP Bridge** and it should be checked.
 
 You can also open **File → MCP Bridge...** later to see Connect / Disconnect status.
@@ -228,7 +230,7 @@ Status badge meanings:
 
 1. Keep Aseprite open.
 2. Chat with the AI as usual.
-3. Each AI drawing command is one Undo step → press **`Ctrl+Z`** once to undo that step.
+3. Each AI drawing command is one Undo step → press **`Ctrl+Z`** once to undo that step. Tools that build a whole scene (particles, pose guides, templates, timing presets) take several.
 4. You can paint with Aseprite tools at any time while the AI works.
 5. For animations, press **`Enter`** in Aseprite to preview playback.
 
@@ -246,9 +248,9 @@ If `ASEPRITE_PATH` is set correctly, the server can still draw using Aseprite in
 - `Save this sprite as art/cat.aseprite and also export art/cat.gif`
 - `Add a walk tag on frames 1-4 and export a horizontal spritesheet to art/walk.png`
 
-Open, save, and export paths stay inside the folder the server was started from. To allow another folder, set `ASEPRITE_MCP_FS_ROOT` to that folder, or to `*` to turn the sandbox off.
+Open, save, and export paths stay inside one folder, shown as `filesRoot` in `get_status`. It is the folder the server was started from. Some apps start servers in a system folder such as `C:\Windows\System32`, and then it is `aseprite-mcp` in your home folder. Relative paths start there. To use another folder, set `ASEPRITE_MCP_FS_ROOT` to that folder, or to `*` to turn the sandbox off.
 
-If Aseprite was connected and then closes or reloads, auto mode waits briefly and then reports that it is disconnected. It does not keep drawing into a hidden background file. Set `ASEPRITE_MODE=headless` when you want that background file on purpose. If the port is already taken, auto mode uses headless and says so in `get_status`.
+If Aseprite was connected and then closes or reloads, auto mode waits briefly and then reports that it is disconnected. It does not keep drawing into a hidden background file. Set `ASEPRITE_MODE=headless` when you want that background file on purpose. Each AI session gets its own background file, so save anything you want to keep. If the port is already taken, auto mode uses headless and says so in `get_status`.
 
 The bridge can also edit animation tags, resize or crop the canvas, flip and rotate, reorder and duplicate layers, move cels, and change the selection. Tilemaps, slices, the pixel grid, and text layers are not supported.
 
@@ -273,7 +275,7 @@ origin 0 0
 
 `scene_layers` creates `bg-far`, `bg-mid`, `fg`, and `fx` in one call. `generate_particles` paints a seeded loop of rain, snow, leaves, fire, smoke, sparks, fireflies, or dust (or a custom glyph) onto new layers. Near particles are larger and faster. The last frame lands on the first, and pixels stay opaque unless asked. `preview_tiled` repeats a cel or region 3×3 in the screenshot so tile seams show up. The sprite file is left as it is.
 
-`draw`, `layer`, `frame`, `sprite`, `cel`, and `palette` group related calls behind an `action` argument. The old names (`draw_pixels`, `add_layer`, `add_frame`, and the rest of those families) still work. Each old name is a deprecated alias with the same arguments. `tools/list` for this server is 81 tools and 54806 bytes of JSON. The same list before the grouping was 75 tools and 65538 bytes.
+`draw`, `layer`, `frame`, `sprite`, `cel`, and `palette` group related calls behind an `action` argument. The `action` description lists the arguments of each action, and an argument the action does not take is an error. The old names (`draw_pixels`, `add_layer`, `add_frame`, and the rest of those families) still work with the same arguments, but `tools/list` no longer shows them. Set `ASEPRITE_MCP_LIST_OLD_NAMES=1` if your client only calls tools it can see. The list is 39 tools and about 45 KB of JSON.
 
 `bun run scripts/evals/run.ts` drives four fixed briefs in headless mode and writes `artifacts/evals/summary.md`. It needs Aseprite, so CI does not run it.
 
@@ -395,6 +397,8 @@ People who change the code also need [Bun](https://bun.sh/) for unit tests (`npm
 | `node` or `npx` is not recognized | Reinstall Node.js LTS, then open a **new** terminal. On Windows, reboot once if needed. |
 | AI says it cannot find `node` or `npx` | In MCP config, set `"command"` to the full path of `node.exe` or `npx.cmd` (Windows: `where.exe node` and `where.exe npx`). |
 | Extension missing / Disconnected | **Edit → Preferences → Extensions** → enable **Aseprite MCP Bridge** → restart Aseprite → **File → MCP Bridge... → Connect** while the AI app is open. |
+| "Aseprite request … timed out" | Look at the Aseprite window. A trust question or another dialog is usually open. Tick **Give full trust to this script** and allow it. |
+| "Aseprite is running extension …" | The server updates an older installed extension when it starts. Restart Aseprite to load the new one. |
 | Port 7777 already in use | Usually two `aseprite` entries (project `.cursor/mcp.json` **and** `~/.cursor/mcp.json`) or an orphan Node process. Run `npx -y @steper158x/aseprite_mcp setup --cursor` again (it clears the duplicate), kill orphans, refresh MCP once. Last resort: `"ASEPRITE_MCP_PORT": "7778"` in MCP `env`, run setup again (or restart the server so it rewrites the bridge file), then restart Aseprite. The extension reads the port from that file on connect. |
 | Headless does nothing | Double-check `ASEPRITE_PATH` points to the real `Aseprite.exe` / `aseprite` binary, not a folder. |
 | Setup wrote the wrong folder | For Cursor, run setup from inside the project folder you have open. Use `--print` first to preview. |
@@ -422,7 +426,8 @@ Add these under the `"env"` block in your MCP config only if you need them:
 | `ASEPRITE_MODE` | `auto` | `auto`, `live`, or `headless`. After the GUI has connected once, `auto` waits for it to return instead of switching to the headless file. If this process cannot bind the port, `auto` uses headless and says so |
 | `ASEPRITE_MCP_PORT` | `7777` | Preview and bridge port. Setup stores it so the extension uses the same port |
 | `ASEPRITE_MCP_TOKEN` | generated | Required shared secret. `setup` creates it. The server also creates one on startup if it is missing |
-| `ASEPRITE_MCP_FS_ROOT` | server working directory | Open/save/export must stay inside this folder. `*` or `unrestricted` disables the check |
+| `ASEPRITE_MCP_FS_ROOT` | server working directory, or `~/aseprite-mcp` when that is a system folder | Open/save/export must stay inside this folder, and relative paths start from it. `*` or `unrestricted` disables the check |
+| `ASEPRITE_MCP_LIST_OLD_NAMES` | unset | Set `1` to show the old per-action tool names in `tools/list` |
 | `ASEPRITE_MCP_OPEN_PREVIEW` | `0` | Set `1` to open the preview page when the server starts |
 | `ASEPRITE_MCP_ALLOW_LUA` | unset | Set `1` to register `run_lua`, and also enable Allow run_lua in **File → MCP Bridge...** |
 | `ASEPRITE_MCP_CALL_TIMEOUT_MS` | `15000` | How long a live request may run |
@@ -450,7 +455,7 @@ Useful commands from the project folder:
 | `bun run build` | Same build script as `npm run build` |
 | `npm run typecheck` | Typecheck with `tsc --noEmit` |
 | `npm run start:node` | Run the MCP server with Node |
-| `npm test` | Unit tests (requires Bun on `PATH`) |
+| `npm test` | Unit tests (requires Bun on `PATH`). Set `ASEPRITE_PATH` to also run `tests/aseprite.test.ts` against a real Aseprite. CI has no Aseprite and skips that file, so run it before a release |
 | `bun run build:binaries` | Compile release executables (requires Bun) |
 | `node dist/bin.js setup --help` | Setup wizard options |
 | `node dist/bin.js install-plugin` | Install extension into Aseprite |

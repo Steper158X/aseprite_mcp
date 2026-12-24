@@ -1,6 +1,15 @@
 return function(util)
   local handlers = {}
 
+  -- Aseprite asks the user to trust each Lua file that writes, so every image write stays in this one.
+  -- An indexed Image carries no palette. Without one it is saved with Aseprite's default colors.
+  local function saveImage(sprite, img, path)
+    if sprite.colorMode == ColorMode.INDEXED then
+      return img:saveAs { filename = path, palette = sprite.palettes[1] }
+    end
+    return img:saveAs(path)
+  end
+
   function handlers.ping(_params)
     local sprite = app.activeSprite or app.sprite
     return {
@@ -205,8 +214,11 @@ return function(util)
     local sprite, layer, frame = util.resolveTarget(params)
     local cel = layer:cel(frame.frameNumber)
 
-    if params and util.isTableLike(params.rect) then
-      local r = params.rect
+    local r = params and params.rect
+    if not util.isTableLike(r) and params and util.isTableLike(params.clipMask) then
+      r = { x = 0, y = 0, width = sprite.width, height = sprite.height }
+    end
+    if util.isTableLike(r) then
       if type(r.x) ~= "number" or type(r.y) ~= "number" or type(r.width) ~= "number" or type(r.height) ~= "number" then
         error("rect must contain numeric x, y, width, height")
       end
@@ -452,7 +464,7 @@ return function(util)
       end
     end
 
-    img:saveAs(params.path)
+    saveImage(sprite, img, params.path)
 
     local result = {
       path = params.path,
@@ -536,6 +548,12 @@ return function(util)
     return handlers.get_sprite_info({})
   end
 
+  -- Aseprite reports nothing for an unknown extension, so an existing file there looked saved.
+  local SAVE_EXTENSIONS = {}
+  for ext in ("ase aseprite png gif webp jpg jpeg bmp tga svg css ico pcx pcc qoi fli flc"):gmatch("%S+") do
+    SAVE_EXTENSIONS[ext] = true
+  end
+
   -- ui=false hides the file picker only. Format option windows (GIF Options,
   -- JPEG quality, WebP, TGA) open whenever the matching show_alert preference
   -- is on and the GUI is available. The tags/duration warning is a separate alert.
@@ -593,11 +611,14 @@ return function(util)
     if type(targetPath) ~= "string" or targetPath == "" or targetPath == "Sprite" then
       error("No file path specified for unsaved sprite")
     end
+    local ext = app.fs.fileExtension(targetPath):lower()
+    if not SAVE_EXTENSIONS[ext] then
+      error('Cannot save as ".' .. ext .. '". Use .aseprite, .png, .gif, .webp, .jpg, .bmp, .tga, .svg, .css, .ico, .pcx, or .qoi.')
+    end
     local dir = app.fs.filePath(targetPath)
     if dir and dir ~= "" then
       pcall(app.fs.makeAllDirectories, dir)
     end
-    local ext = app.fs.fileExtension(targetPath):lower()
     local isAse = (ext == "aseprite" or ext == "ase")
     local copyOnly = params and params.copyOnly
     local previousName = sprite.filename
@@ -642,10 +663,10 @@ return function(util)
           error("frame out of range: " .. tostring(index))
         end
         local img = Image(sprite.spec)
-        util.withReferencesHidden(sprite, function()
+        util.withHelpersHidden(sprite, function()
           img:drawSprite(sprite, index)
         end)
-        local ok = img:saveAs(targetPath)
+        local ok = saveImage(sprite, img, targetPath)
         restoreName()
         if not ok and not wrote(targetPath) then
           error("Failed to export frame to: " .. targetPath)
@@ -656,7 +677,7 @@ return function(util)
       if not app.command or not app.command.SaveFileCopyAs then
         error("This Aseprite build cannot export without a dialog")
       end
-      util.withReferencesHidden(sprite, function()
+      util.withHelpersHidden(sprite, function()
         app.command.SaveFileCopyAs({ ui = false, filename = targetPath })
       end)
       restoreName()
@@ -696,6 +717,9 @@ return function(util)
         layer = sprite:newLayer()
       end
       layer.name = params.name
+      if params.role == "guide" then
+        util.markLayer(layer, "guide")
+      end
       if parent then
         layer.parent = parent
       end
@@ -768,9 +792,16 @@ return function(util)
       error("Layer not found: " .. params.name)
     end
 
+    if params.newName ~= nil and params.newName ~= layer.name and util.layerNameTaken(sprite.layers, params.newName) then
+      error("Layer already exists: " .. tostring(params.newName))
+    end
+
     app.transaction("MCP: set_layer_props", function()
       if params.newName ~= nil then
         layer.name = tostring(params.newName)
+      end
+      if params.role == "guide" then
+        util.markLayer(layer, "guide")
       end
       if params.visible ~= nil then
         layer.isVisible = (params.visible == true)
@@ -1083,21 +1114,56 @@ return function(util)
     if not src then
       error("Could not read image: " .. params.path)
     end
+    if src.width > sprite.width or src.height > sprite.height then
+      local fit = math.min(sprite.width / src.width, sprite.height / src.height)
+      src:resize {
+        width = math.max(1, math.floor(src.width * fit + 0.5)),
+        height = math.max(1, math.floor(src.height * fit + 0.5)),
+        method = "bilinear",
+      }
+    end
     local layer
+    local drawingLayer = app.layer
     app.transaction("MCP: add_reference_layer", function()
       layer = sprite:newLayer()
       layer.name = name
       layer.opacity = opacity
       layer.isEditable = false
-      layer.data = json.encode({ asepriteMcp = { role = "reference" } })
+      util.markLayer(layer, "reference")
       local img = Image(sprite.width, sprite.height, sprite.colorMode)
       img:drawImage(src, Point(0, 0))
       local frame = app.frame or sprite.frames[1]
       sprite:newCel(layer, frame, img, Point(0, 0))
-      app.layer = layer
     end)
+    -- The reference is locked. Leaving it active would make the next draw call fail.
+    if drawingLayer then
+      app.layer = drawingLayer
+    end
     util.refresh()
     return { name = layer.name, opacity = layer.opacity, editable = layer.isEditable, role = "reference" }
+  end
+
+  -- Small sprites come back too small to judge, so scale like render_preview does.
+  local function writePreview(sprite, image, params)
+    if not params or type(params.outPath) ~= "string" or params.outPath == "" then
+      error("outPath is required")
+    end
+    local target = 1024
+    local longest = math.max(image.width, image.height)
+    local scale = longest > target and target / longest or math.floor(target / longest)
+    if scale ~= 1 then
+      image:resize {
+        width = math.max(1, math.floor(image.width * scale + 0.5)),
+        height = math.max(1, math.floor(image.height * scale + 0.5)),
+        method = "nearest",
+      }
+    end
+    local path = util.normalizePath(params.outPath)
+    local ok = saveImage(sprite, image, path)
+    if not ok and not app.fs.isFile(path) then
+      error("Failed to write preview: " .. path)
+    end
+    return path, scale
   end
 
   function handlers.compare_reference(params)
@@ -1135,24 +1201,8 @@ return function(util)
     local out = Image(sprite.width * 2 + gap, sprite.height, sprite.colorMode)
     out:drawImage(art, Point(0, 0))
     out:drawImage(reference, Point(sprite.width + gap, 0))
-    local path = util.normalizePath(params.outPath)
-    local ok = out:saveAs(path)
-    if not ok and not app.fs.isFile(path) then
-      error("Failed to write comparison image: " .. path)
-    end
-    return { path = path, width = out.width, height = out.height, frame = index }
-  end
-
-  local function writePreview(sprite, image, params)
-    if not params or type(params.outPath) ~= "string" or params.outPath == "" then
-      error("outPath is required")
-    end
-    local path = util.normalizePath(params.outPath)
-    local ok = image:saveAs(path)
-    if not ok and not app.fs.isFile(path) then
-      error("Failed to write preview: " .. path)
-    end
-    return path
+    local path, scale = writePreview(sprite, out, params)
+    return { path = path, width = out.width, height = out.height, scale = scale, frame = index }
   end
 
   function handlers.filmstrip(params)
@@ -1172,8 +1222,8 @@ return function(util)
       frame:drawSprite(sprite, i)
       out:drawImage(frame, Point((i - 1) * (sprite.width + gap), 0))
     end
-    local path = writePreview(sprite, out, params)
-    return { path = path, width = out.width, height = out.height, frames = limit }
+    local path, scale = writePreview(sprite, out, params)
+    return { path = path, width = out.width, height = out.height, scale = scale, frames = limit }
   end
 
   local function tintFrame(sprite, index, tint)
@@ -1218,8 +1268,8 @@ return function(util)
     local current = Image(sprite.width, sprite.height, sprite.colorMode)
     current:drawSprite(sprite, index)
     out:drawImage(current, Point(0, 0))
-    local path = writePreview(sprite, out, params)
-    return { path = path, width = out.width, height = out.height, frame = index }
+    local path, scale = writePreview(sprite, out, params)
+    return { path = path, width = out.width, height = out.height, scale = scale, frame = index }
   end
 
   local info = debug.getinfo(1, "S")

@@ -33,7 +33,8 @@ export async function resolveScope(
   router: Router,
   input: ScopeInput,
 ): Promise<{ rect?: Rect; mask?: Point[] } | null> {
-  if (!input.selection && !input.scopeRect && !input.mask?.length) return null;
+  if (!input.selection && !input.scopeRect && !input.mask) return null;
+  if (input.mask?.length === 0) throw new Error("mask is empty, so no pixel may change. Omit mask to edit everywhere.");
   let rect = input.scopeRect;
   if (input.selection) {
     const { result } = await router.call<Record<string, unknown>>("get_selection", {});
@@ -48,7 +49,7 @@ export async function resolveScope(
       throw new Error("The selection and scopeRect do not overlap.");
     }
   }
-  return { ...(rect ? { rect } : {}), ...(input.mask?.length ? { mask: input.mask } : {}) };
+  return { ...(rect ? { rect } : {}), ...(input.mask ? { mask: input.mask } : {}) };
 }
 
 export function scopePayload(scope: { rect?: Rect; mask?: Point[] } | null): Record<string, unknown> {

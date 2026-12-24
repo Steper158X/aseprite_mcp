@@ -299,6 +299,9 @@ export async function runSetup(options: SetupOptions = {}): Promise<SetupResult>
   const dryRun = Boolean(options.dryRun);
 
   const asepritePath = await findAsepritePath(options.asepritePath);
+  if (options.asepritePath?.trim() && !asepritePath) {
+    throw new Error(`No Aseprite program at ${options.asepritePath}. Nothing was changed. Check the --aseprite path.`);
+  }
   const runtime = options.command
     ? { command: options.command, args: options.args ?? [] }
     : detectRuntimeCommand();

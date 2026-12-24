@@ -200,7 +200,11 @@ export class Bridge implements BridgeTransport {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Aseprite request "${method}" timed out after ${timeoutMs}ms`));
+        reject(
+          new Error(
+            `Aseprite request "${method}" timed out after ${timeoutMs}ms. A dialog is probably open in the Aseprite window. If it asks about script access, tick "Give full trust to this script" and allow it, then try again.`,
+          ),
+        );
       }, timeoutMs);
 
       this.pending.set(id, {

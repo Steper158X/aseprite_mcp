@@ -1,6 +1,12 @@
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Backend, getWorkdir, type RenderedPreview, type RenderRequest } from "./backend.ts";
+import {
+  type Backend,
+  getWorkdir,
+  NO_ASEPRITE_PATH,
+  type RenderedPreview,
+  type RenderRequest,
+} from "./backend.ts";
 import { authorizeLuaCall } from "./bridge-config.ts";
 import { readFileBytes, readJsonFile } from "./fs-utils.ts";
 import { pluginRoot } from "./paths.ts";
@@ -13,6 +19,8 @@ export interface HeadlessState {
   hasSprite?: boolean;
   fg?: string;
   bg?: string;
+  /** false means the sprite has no selection. */
+  selection?: { x: number; y: number; width: number; height: number } | false;
 }
 
 export interface HeadlessRunnerRequest {
@@ -58,6 +66,8 @@ export function mergeHeadlessState(previous: HeadlessState, next: HeadlessState)
   if (next.hasSprite !== undefined) merged.hasSprite = next.hasSprite;
   const layer = next.layer !== undefined ? next.layer : previous.layer;
   const frame = next.frame !== undefined ? next.frame : previous.frame;
+  const selection = next.selection !== undefined ? next.selection : previous.selection;
+  if (selection !== undefined) merged.selection = selection;
   if (layer !== undefined) merged.layer = layer;
   if (frame !== undefined) merged.frame = frame;
   if (fg !== undefined) merged.fg = fg;
@@ -184,7 +194,18 @@ export class HeadlessBackend implements Backend {
 
   isAvailable(): boolean {
     if (this.hasCustomRunner) return true;
-    return Boolean(this.asepritePath && existsSync(this.asepritePath));
+    if (!this.asepritePath) return false;
+    try {
+      return statSync(this.asepritePath).isFile();
+    } catch {
+      return false;
+    }
+  }
+
+  unavailableReason(): string {
+    if (!this.asepritePath) return NO_ASEPRITE_PATH;
+    const problem = existsSync(this.asepritePath) ? "is a folder, not the program file" : "does not exist";
+    return `ASEPRITE_PATH is "${this.asepritePath}", which ${problem}. Fix the path in the MCP config, or reconnect the drive it is on.`;
   }
 
   getDocPath(): string {

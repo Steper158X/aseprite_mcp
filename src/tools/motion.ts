@@ -15,6 +15,7 @@ import {
 } from "../animation.ts";
 import type { Router } from "../backend.ts";
 import { readFileBytes } from "../fs-utils.ts";
+import { asArray } from "../protocol.ts";
 import { MAX_RASTER_PIXELS } from "../raster.ts";
 import { RULES_CORE_NOTE } from "../rules.ts";
 import { jsonOk, toolError } from "./common.ts";
@@ -91,7 +92,7 @@ export function registerMotionTools(server: McpServer, router: Router): void {
     "pose_templates",
     {
       description:
-        "Draw a stick-figure guide for idle, walk, run, or attack on a guides layer, at 16, 32, or 64. Adds frames when the cycle needs them. The guides are not finished art. " +
+        "Draw a stick-figure guide for idle, walk, run, or attack on a guides layer, at 16, 32, or 64. The guides layer stays out of exports. Adds frames when the cycle needs them. The guides are not finished art. " +
         RULES_CORE_NOTE,
       inputSchema: {
         cycle: z.enum(["idle", "walk", "run", "attack"]).describe("Which key poses to draw"),
@@ -141,7 +142,7 @@ async function drawPoses(router: Router, cycle: PoseCycle, size: PoseSize) {
   const layers = Array.isArray(result.layers) ? result.layers : [];
   const hasGuides = layers.some((layer) => layer && typeof layer === "object" && (layer as { name?: string }).name === "guides");
   if (!hasGuides) {
-    await router.call("add_layer", { name: "guides" }, { mutating: true, toolName: "pose_templates" });
+    await router.call("add_layer", { name: "guides", role: "guide" }, { mutating: true, toolName: "pose_templates" });
   }
   let count = numberField(result.framesCount, 1);
   while (count < frames.length) {
@@ -157,6 +158,11 @@ async function drawPoses(router: Router, cycle: PoseCycle, size: PoseSize) {
         { mutating: true, toolName: "pose_templates" },
       );
     }
+  }
+  // Later draw calls default to the active layer, and guides are left out of exports.
+  const artLayer = result.activeLayer;
+  if (typeof artLayer === "string" && artLayer !== "guides") {
+    await router.call("set_active_layer", { name: artLayer });
   }
   return { cycle, size, frames: frames.length, layer: "guides" };
 }
@@ -175,8 +181,9 @@ async function applyTiming(router: Router, preset: TimingPreset) {
       { mutating: true, toolName: "apply_timing_preset" },
     );
   }
+  const tagged = asArray<Record<string, unknown>>(result.tags).some((tag) => tag.name === preset.tag);
   await router.call(
-    "add_tag",
+    tagged ? "set_tag" : "add_tag",
     { name: preset.tag, fromFrame: 1, toFrame: preset.frames, aniDir: preset.aniDir },
     { mutating: true, toolName: "apply_timing_preset" },
   );

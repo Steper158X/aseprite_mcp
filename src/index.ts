@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { LiveBackend, Router } from "./backend.ts";
+import { LiveBackend, pruneOldSessions, Router } from "./backend.ts";
 import {
   bridgeConfigPath,
   loadOrCreateBridgeConfig,
@@ -10,6 +10,8 @@ import {
 } from "./bridge-config.ts";
 import { Bridge } from "./bridge.ts";
 import { HeadlessBackend } from "./headless.ts";
+import { SERVER_INSTRUCTIONS, SERVER_VERSION } from "./instructions.ts";
+import { upgradeInstalledPlugin } from "./plugin-install.ts";
 import { PreviewHub } from "./preview.ts";
 import { openUrlInBrowser } from "./process-utils.ts";
 import { registerDrawTools } from "./tools/draw.ts";
@@ -28,22 +30,34 @@ import { registerCraftTools } from "./tools/craft.ts";
 import { registerMakeTools } from "./tools/make.ts";
 import { registerMotionTools } from "./tools/motion.ts";
 import { registerCritiqueTools } from "./tools/critique.ts";
-import { registerNounTools } from "./tools/group.ts";
+import { hideAliases, registerNounTools } from "./tools/group.ts";
 import { registerStatusTools } from "./tools/status.ts";
 
 export async function startMcpServer(): Promise<void> {
+  // Runs before the bridge config is written, because an upgrade replaces the extension folder.
+  try {
+    const upgraded = upgradeInstalledPlugin();
+    if (upgraded) {
+      console.error(
+        `[aseprite-mcp] Upgraded the Aseprite extension from ${upgraded.from} to ${upgraded.to}. Restart Aseprite to load it.`,
+      );
+    }
+  } catch (err) {
+    console.error(`[aseprite-mcp] Could not upgrade the Aseprite extension: ${err instanceof Error ? err.message : String(err)}`);
+  }
   const port = resolveListenPort();
   const secrets = loadOrCreateBridgeConfig({ port });
   const bridge = new Bridge();
   const preview = new PreviewHub();
   await bridge.start(port, { preview, token: secrets.token });
 
+  pruneOldSessions();
   const live = new LiveBackend(bridge);
   const headless = new HeadlessBackend();
   const router = new Router({
     bridge,
     live,
-    headless: headless.isAvailable() ? headless : null,
+    headless,
   });
 
   let lastOwnRenderTs = 0;
@@ -100,10 +114,7 @@ export async function startMcpServer(): Promise<void> {
     void triggerManualRender();
   });
 
-  const mcp = new McpServer({
-    name: "aseprite-mcp",
-    version: "0.2.2",
-  });
+  const mcp = new McpServer({ name: "aseprite-mcp", version: SERVER_VERSION }, { instructions: SERVER_INSTRUCTIONS });
 
   registerStatusTools(mcp, router);
   registerSpriteTools(mcp, router);
@@ -125,6 +136,7 @@ export async function startMcpServer(): Promise<void> {
     registerLuaTools(mcp, router);
   }
   registerNounTools(mcp);
+  if (process.env.ASEPRITE_MCP_LIST_OLD_NAMES !== "1") hideAliases(mcp);
 
   const transport = new StdioServerTransport();
   let closing = false;
@@ -146,6 +158,10 @@ export async function startMcpServer(): Promise<void> {
   transport.onclose = () => {
     void shutdown();
   };
+  // The SDK transport ignores end-of-input. Without this the server outlives its
+  // client, keeps the port, and locks the next session out of Aseprite.
+  process.stdin.once("end", () => void shutdown());
+  process.stdin.once("close", () => void shutdown());
 
   await mcp.connect(transport);
   console.error(startupMessage(bridge.port, bridgeConfigPath()));

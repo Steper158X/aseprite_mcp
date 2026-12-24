@@ -1,4 +1,4 @@
-local PLUGIN_VERSION = "0.2.2"
+local PLUGIN_VERSION = "0.3.0"
 local DEFAULT_URL = "ws://127.0.0.1:7777/aseprite"
 local LEGACY_DEFAULT_URL = "ws://127.0.0.1:7531"
 
@@ -161,7 +161,7 @@ local function handleText(data)
     sendJson({
       id = id,
       ok = false,
-      error = tostring(res),
+      error = utilRef.errorText(res),
     })
   end
 end

@@ -1,10 +1,11 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { authorizeLuaCall, previewUrl } from "./bridge-config.ts";
 import type { Bridge } from "./bridge.ts";
 import { readFileBytes } from "./fs-utils.ts";
-import { getReconnectTimeoutMs, notConnectedMessage } from "./protocol.ts";
+import { SERVER_VERSION } from "./instructions.ts";
+import { getFsRoot, getReconnectTimeoutMs, notConnectedMessage } from "./protocol.ts";
 
 export type BackendKind = "live" | "headless";
 export type BackendMode = "auto" | "live" | "headless";
@@ -46,6 +47,8 @@ export interface PreviewFrameEvent extends RenderedPreview {
 export interface Backend {
   readonly kind: BackendKind;
   isAvailable(): boolean;
+  /** Why isAvailable() is false, in words a user can act on. */
+  unavailableReason?(): string;
   call<T = unknown>(
     method: string,
     params?: Record<string, unknown>,
@@ -54,8 +57,30 @@ export interface Backend {
   render(opts?: RenderRequest): Promise<RenderedPreview | null>;
 }
 
+const SESSION_PREFIX = "session-";
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** One folder per server process, so two clients never edit the same headless document. */
 export function getWorkdir(): string {
-  return process.env.ASEPRITE_MCP_WORKDIR?.trim() || join(tmpdir(), "aseprite-mcp");
+  return (
+    process.env.ASEPRITE_MCP_WORKDIR?.trim() || join(tmpdir(), "aseprite-mcp", `${SESSION_PREFIX}${process.pid}-${startedAt}`)
+  );
+}
+
+const startedAt = Date.now();
+
+/** Drop session folders nobody has touched for a week. Unsaved work survives a restart until then. */
+export function pruneOldSessions(base = join(tmpdir(), "aseprite-mcp"), now = Date.now()): void {
+  if (!existsSync(base)) return;
+  for (const name of readdirSync(base)) {
+    if (!name.startsWith(SESSION_PREFIX)) continue;
+    const dir = join(base, name);
+    try {
+      if (now - statSync(dir).mtimeMs > SESSION_MAX_AGE_MS) rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Another process may be pruning the same folder.
+    }
+  }
 }
 
 export function getConfiguredMode(envValue = process.env.ASEPRITE_MODE): BackendMode {
@@ -138,6 +163,9 @@ export class LiveBackend implements Backend {
   }
 }
 
+export const NO_ASEPRITE_PATH =
+  "ASEPRITE_PATH is not set. Set it to the full path of the Aseprite program in the MCP config.";
+
 export interface RouterOptions {
   mode?: BackendMode;
   bridge: Bridge;
@@ -193,9 +221,7 @@ export class Router {
 
     if (mode === "headless") {
       if (this.headless?.isAvailable()) return this.headless;
-      throw new Error(
-        "ASEPRITE_MODE=headless is set, but ASEPRITE_PATH is not configured or points to a missing Aseprite executable.",
-      );
+      throw new Error(`ASEPRITE_MODE=headless is set, but ${this.headlessProblem()}`);
     }
 
     // A taken port means this process cannot reach the GUI. Use headless and say so.
@@ -211,8 +237,19 @@ export class Router {
     if (this.headless?.isAvailable()) return this.headless;
 
     throw new Error(
-      `${notConnectedMessage(this.bridge.port)} Alternatively, set ASEPRITE_PATH to Aseprite.exe to enable headless mode.`,
+      `${notConnectedMessage(this.bridge.port)} Drawing without the window is not possible either: ${this.headlessProblem()}`,
     );
+  }
+
+  private headlessProblem(): string {
+    return this.headless?.unavailableReason?.() ?? NO_ASEPRITE_PATH;
+  }
+
+  /** Aseprite keeps the extension it loaded at startup, even after a newer one is installed. */
+  private extensionNote(): string | null {
+    const installed = this.bridge.info?.plugin;
+    if (!installed || installed === "unknown" || installed === SERVER_VERSION) return null;
+    return `Aseprite is running extension ${installed} but this server is ${SERVER_VERSION}, so some tools fail. Restart Aseprite to load the matching extension. If this message stays, run "npx -y @steper158x/aseprite_mcp install-plugin" and restart Aseprite again.`;
   }
 
   async call<T = unknown>(
@@ -223,7 +260,15 @@ export class Router {
     await this.bridge.ensureListening();
     await this.waitForLiveIfNeeded();
     const backend = this.resolveBackend();
-    const result = await backend.call<T>(method, params, opts);
+    let result: T;
+    try {
+      result = await backend.call<T>(method, params, opts);
+    } catch (err) {
+      const note = backend.kind === "live" ? this.extensionNote() : null;
+      if (!note) throw err;
+      const message = err instanceof Error ? err.message : String(err);
+      throw new Error(message.startsWith("Unknown method") ? note : `${message}\n${note}`);
+    }
 
     if (opts?.mutating && this.onFrame) {
       try {
@@ -278,7 +323,11 @@ export class Router {
       hello: bridgeStatus.hello,
       headlessAvailable,
       portConflict: bridgeStatus.portConflict,
-      note: this.sessionNote(),
+      filesRoot: getFsRoot() ?? "any folder",
+      note:
+        [this.sessionNote(), this.extensionNote(), headlessAvailable ? null : `No headless mode: ${this.headlessProblem()}`]
+          .filter(Boolean)
+          .join(" ") || null,
     };
   }
 
