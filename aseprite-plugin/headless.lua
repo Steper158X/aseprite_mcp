@@ -18,6 +18,7 @@ if not reqPath or reqPath == "" or not resPath or resPath == "" or not libDir or
   return
 end
 
+local util = nil
 local okMain, errMain = pcall(function()
   local rf, rerr = io.open(reqPath, "r")
   if not rf then
@@ -27,7 +28,7 @@ local okMain, errMain = pcall(function()
   rf:close()
 
   local req = json.decode(raw)
-  local util = dofile(app.fs.joinPath(libDir, "util.lua"))
+  util = dofile(app.fs.joinPath(libDir, "util.lua"))
   -- A crafted request file can set allowLua, but a raw localhost client cannot:
   -- only this batch script sees the flag, and the MCP server sets it only when
   -- ASEPRITE_MCP_ALLOW_LUA=1. The plugin path checks luaKey instead.
@@ -69,6 +70,11 @@ local okMain, errMain = pcall(function()
               app.frame = sprite.frames[idx]
             end
           end
+          -- A selection is not stored in the .aseprite file, so carry it between processes.
+          local sel = req.state.selection
+          if util.isTableLike(sel) then
+            sprite.selection:select(Rectangle(sel.x, sel.y, sel.width, sel.height))
+          end
           local function applySwatch(hex, assign)
             if type(hex) ~= "string" or hex == "" then
               return
@@ -89,7 +95,7 @@ local okMain, errMain = pcall(function()
   if not okCall then
     writeJsonFile(resPath, {
       ok = false,
-      error = tostring(resultOrErr),
+      error = util.errorText(resultOrErr),
     })
     return
   end
@@ -113,9 +119,17 @@ local okMain, errMain = pcall(function()
   local activeFrame = app.frame
   local state = {
     hasSprite = (sprite ~= nil),
-    layer = activeLayer and activeLayer.name or nil,
     frame = activeFrame and activeFrame.frameNumber or 1,
+    selection = false,
   }
+  if activeLayer then
+    -- Two groups may hold layers with the same name, so remember the full path.
+    state.layer = util.layerPath(activeLayer)
+  end
+  if sprite and not sprite.selection.isEmpty then
+    local b = sprite.selection.bounds
+    state.selection = { x = b.x, y = b.y, width = b.width, height = b.height }
+  end
   if type(resultOrErr) == "table" then
     if type(resultOrErr.fg) == "string" then state.fg = resultOrErr.fg end
     if type(resultOrErr.bg) == "string" then state.bg = resultOrErr.bg end
@@ -142,6 +156,6 @@ end)
 if not okMain then
   pcall(writeJsonFile, resPath, {
     ok = false,
-    error = tostring(errMain),
+    error = util and util.errorText(errMain) or tostring(errMain),
   })
 end

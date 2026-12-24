@@ -22,6 +22,29 @@ return function(handlers, util)
     }
   end
 
+  -- Aseprite links and unlinks cels only through commands that act on the timeline range,
+  -- and the window ignores that range while the timeline is hidden.
+  local function onRange(layer, frames, command)
+    local activeLayer, activeFrame = app.layer, app.frame
+    local showTimeline = app.isUIAvailable and not app.preferences.general.visible_timeline
+    if showTimeline then
+      app.command.Timeline { open = true }
+    end
+    app.layer = layer
+    app.range.layers = { layer }
+    app.range.frames = frames
+    local ok, err = pcall(command)
+    app.range:clear()
+    if showTimeline then
+      app.command.Timeline { close = true }
+    end
+    app.layer = activeLayer
+    app.frame = activeFrame
+    if not ok then
+      error(err)
+    end
+  end
+
   local function stamp(img, cx, cy, size, color, sw, sh, allows)
     local half = math.floor((size - 1) / 2)
     for oy = -half, size - 1 - half do
@@ -279,9 +302,18 @@ return function(handlers, util)
       args.dataFilename = util.normalizePath(params.dataPath)
       args.dataFormat = SpriteSheetDataFormat and SpriteSheetDataFormat.JSON_ARRAY or nil
     end
-    util.withReferencesHidden(sprite, function()
+    local ext = app.fs.fileExtension(args.textureFilename):lower()
+    if ext ~= "png" and ext ~= "gif" and ext ~= "webp" and ext ~= "bmp" and ext ~= "tga" and ext ~= "aseprite" then
+      error('Cannot export a spritesheet as ".' .. ext .. '". Use .png.')
+    end
+    util.withHelpersHidden(sprite, function()
       app.command.ExportSpriteSheet(args)
     end)
+    for _, path in ipairs({ args.textureFilename, args.dataFilename }) do
+      if not app.fs.isFile(path) then
+        error("Failed to write " .. path)
+      end
+    end
     return {
       path = params.path,
       layout = layout,
@@ -315,7 +347,7 @@ return function(handlers, util)
       end
     end)
     util.refresh()
-    return { name = tag.name, fromFrame = tag.fromFrame, toFrame = tag.toFrame }
+    return { name = tag.name, fromFrame = util.frameNumber(tag.fromFrame), toFrame = util.frameNumber(tag.toFrame) }
   end
 
   function handlers.set_tag(params)
@@ -327,16 +359,20 @@ return function(handlers, util)
     if not tag then
       error("Tag not found: " .. params.name)
     end
+    if type(params.newName) == "string" and params.newName ~= tag.name and util.findTag(sprite, params.newName) then
+      error("Tag already exists: " .. params.newName)
+    end
+    local fromFrame = math.floor(params.fromFrame or util.frameNumber(tag.fromFrame))
+    local toFrame = math.floor(params.toFrame or util.frameNumber(tag.toFrame))
+    if fromFrame < 1 or toFrame < fromFrame or toFrame > #sprite.frames then
+      error(string.format("Tag frame range %d..%d is out of bounds (1..%d)", fromFrame, toFrame, #sprite.frames))
+    end
     app.transaction("MCP: set_tag", function()
       if type(params.newName) == "string" and params.newName ~= "" then
         tag.name = params.newName
       end
-      if type(params.fromFrame) == "number" then
-        tag.fromFrame = math.floor(params.fromFrame)
-      end
-      if type(params.toFrame) == "number" then
-        tag.toFrame = math.floor(params.toFrame)
-      end
+      tag.fromFrame = fromFrame
+      tag.toFrame = toFrame
       if params.aniDir ~= nil then
         tag.aniDir = util.parseAniDir(params.aniDir)
       end
@@ -348,8 +384,8 @@ return function(handlers, util)
     util.refresh()
     return {
       name = tag.name,
-      fromFrame = tag.fromFrame,
-      toFrame = tag.toFrame,
+      fromFrame = fromFrame,
+      toFrame = toFrame,
       aniDir = util.aniDirName(tag.aniDir),
     }
   end
@@ -434,10 +470,16 @@ return function(handlers, util)
       end
       copy.name = desired
       copy.parent = source.parent
+      copy.stackIndex = source.stackIndex + 1
+      copy.opacity = source.opacity
+      copy.blendMode = source.blendMode
+      copy.isVisible = source.isVisible
+      copy.data = source.data
       for i, frame in ipairs(sprite.frames) do
         local cel = source:cel(i)
         if cel then
-          sprite:newCel(copy, frame, Image(cel.image), cel.position)
+          local copied = sprite:newCel(copy, frame, Image(cel.image), cel.position)
+          copied.opacity = cel.opacity
         end
       end
     end)
@@ -540,16 +582,29 @@ return function(handlers, util)
     if not sourceCel then
       error("Source cel does not exist")
     end
+    if frame == sourceFrame and layer == sourceLayer then
+      error("frame and sourceFrame are the same cel")
+    end
+    local sameLayer = layer == sourceLayer
     app.transaction("MCP: link_cels", function()
-      local dest = layer:cel(frame.frameNumber)
-      if dest then
-        dest.image = sourceCel.image
-      else
-        sprite:newCel(layer, frame, sourceCel.image, sourceCel.position)
+      -- LinkCels copies the earliest cel in the range forward, so give both frames the source image first.
+      sprite:newCel(layer, frame, Image(sourceCel.image), sourceCel.position)
+      if sameLayer then
+        onRange(layer, { frame.frameNumber, sourceFrame.frameNumber }, function()
+          app.command.LinkCels()
+        end)
       end
     end)
     util.refresh()
-    return { linked = true, layer = layer.name, frame = frame.frameNumber }
+    if sameLayer and layer:cel(frame.frameNumber).image.id ~= layer:cel(sourceFrame.frameNumber).image.id then
+      error("Aseprite did not link the cels. The frame now holds an independent copy.")
+    end
+    return {
+      linked = sameLayer,
+      note = not sameLayer and "Aseprite links cels only within one layer, so this is an independent copy." or nil,
+      layer = layer.name,
+      frame = frame.frameNumber,
+    }
   end
 
   function handlers.unlink_cel(params)
@@ -559,8 +614,12 @@ return function(handlers, util)
       error("No cel on " .. layer.name .. " frame " .. tostring(frame.frameNumber))
     end
     app.transaction("MCP: unlink_cel", function()
-      cel.image = Image(cel.image)
+      onRange(layer, { frame.frameNumber }, function()
+        app.frame = frame
+        app.command.UnlinkCel()
+      end)
     end)
+    cel = layer:cel(frame.frameNumber)
     util.refresh()
     return celInfo(cel, layer, frame)
   end

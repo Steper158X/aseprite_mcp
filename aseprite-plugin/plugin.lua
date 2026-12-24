@@ -161,7 +161,7 @@ local function handleText(data)
     sendJson({
       id = id,
       ok = false,
-      error = tostring(res),
+      error = utilRef.errorText(res),
     })
   end
 end
