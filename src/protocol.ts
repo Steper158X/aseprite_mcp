@@ -1,4 +1,5 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, normalize, resolve, sep } from "node:path";
 
 export const DEFAULT_BRIDGE_PORT = 7777;
@@ -70,13 +71,25 @@ export function getBridgeToken(envValue = process.env.ASEPRITE_MCP_TOKEN): strin
 }
 
 /**
- * Filesystem root for open/save/export.
- * Unset → the server's current directory.
+ * Desktop clients start servers in a system or program folder (C:\\Windows\\System32, /),
+ * where a user can neither save nor find art.
+ */
+function isSystemDir(dir: string): boolean {
+  if (dirname(dir) === dir) return true;
+  if (process.platform !== "win32") return false;
+  return [process.env.SystemRoot, process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].some(
+    (parent) => parent !== undefined && pathWithinRoot(dir, parent, { caseInsensitive: true }),
+  );
+}
+
+/**
+ * Filesystem root for open/save/export. Relative paths start here.
+ * Unset → the server's current directory, or ~/aseprite-mcp when that is a system folder.
  * `*` or `unrestricted` → no sandbox.
  */
-export function getFsRoot(envValue = process.env.ASEPRITE_MCP_FS_ROOT): string | null {
+export function getFsRoot(envValue = process.env.ASEPRITE_MCP_FS_ROOT, cwd = process.cwd()): string | null {
   const trimmed = envValue?.trim();
-  if (!trimmed) return resolve(process.cwd());
+  if (!trimmed) return isSystemDir(resolve(cwd)) ? join(homedir(), "aseprite-mcp") : resolve(cwd);
   if (trimmed === "*" || trimmed.toLowerCase() === "unrestricted") return null;
   return resolve(trimmed);
 }
@@ -118,13 +131,16 @@ export function resolveRealPath(pathValue: string): string {
 }
 
 export function assertPathAllowed(pathValue: string, root = getFsRoot()): string {
-  const resolved = resolveRealPath(pathValue);
+  const resolved = resolveRealPath(root ? resolve(root, pathValue) : pathValue);
   if (!root) return resolved;
   const rootResolved = resolveRealPath(root);
   const caseInsensitive = process.platform === "win32";
   if (!pathWithinRoot(resolved, rootResolved, { caseInsensitive })) {
-    throw new Error(`Path escapes ASEPRITE_MCP_FS_ROOT (${rootResolved}): ${pathValue}`);
+    throw new Error(
+      `${pathValue} is outside the allowed folder ${rootResolved}. Use a path inside it, or set ASEPRITE_MCP_FS_ROOT in the MCP config to another folder ("*" allows any).`,
+    );
   }
+  mkdirSync(rootResolved, { recursive: true });
   return resolved;
 }
 
