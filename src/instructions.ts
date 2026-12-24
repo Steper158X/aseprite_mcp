@@ -1,4 +1,4 @@
-export const SERVER_VERSION = "0.2.2";
+export const SERVER_VERSION = "0.3.0";
 
 /** Sent to the model at connect time, before it has called anything. */
 export const SERVER_INSTRUCTIONS = `Draw and animate pixel art in Aseprite.
