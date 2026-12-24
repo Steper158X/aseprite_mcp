@@ -15,7 +15,7 @@ Work in passes from big to small, and look at the image after every pass. Never 
 | Optional | `run_lua` (only if `ASEPRITE_MCP_ALLOW_LUA=1`), useful for custom checks |
 | Animation | `add_frame`, `set_frame_duration`, `add_tag`, `link_cels`, `export_spritesheet` (see `animation.md`) |
 
-`sprite`, `palette`, `layer`, `draw`, `frame`, and `cel` group those calls. Pass `action` (for example `draw` action `pixel-art`). The old names still work and are deprecated aliases.
+`sprite`, `palette`, `layer`, `draw`, `frame`, and `cel` group those calls. Pass `action` (for example `draw` action `pixel-art`). Most clients list only the grouped tools: `draw_rect` in these rules is `draw` action `rect`, and `add_layer` is `layer` action `add`.
 
 **Inspect** means three looks: (1) `get_screenshot` at 1x scale for readability, (2) `get_screenshot` at 4–8x (`scale`, or `rect` zoom, or the default 1024px `maxSize`) for pixel-level faults, (3) `get_ascii` with `rect` (or `get_pixels`, max 256x256) to count colors and find orphans, doubles and jaggies by coordinate.
 

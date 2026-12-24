@@ -106,6 +106,8 @@ npx -y @steper158x/aseprite_mcp setup --cursor --aseprite "C:/path/to/Aseprite.e
 
 จากนั้น**ปิด Aseprite ให้สนิท แล้วเปิดใหม่**
 
+ครั้งแรกที่ปลั๊กอินทำงาน Aseprite อาจถามว่าจะเชื่อถือสคริปต์ไหม ให้ติ๊ก **Give full trust to this script** แล้วกดอนุญาต ทำหนึ่งครั้งต่อไฟล์ที่ถาม ถ้ายังไม่ตอบหน้าต่างนี้ คำสั่งวาดจะค้างแล้วหมดเวลา
+
 ตรวจผล: ใน Aseprite ไปที่ **Edit → Preferences → Extensions** ควรเห็น **Aseprite MCP Bridge** และมีติ๊กถูก
 
 ภายหลังสามารถเปิด **File → MCP Bridge...** เพื่อดูสถานะ Connect / Disconnect ได้
@@ -226,7 +228,7 @@ setup จะเขียนรายการชื่อ `"aseprite"` หน้
 
 1. เปิด Aseprite ทิ้งไว้
 2. สั่งงาน AI ตามปกติ
-3. แต่ละคำสั่งวาดของ AI = 1 ขั้น Undo → กด `Ctrl+Z` ครั้งเดียวเพื่อย้อนขั้นนั้น
+3. แต่ละคำสั่งวาดของ AI = 1 ขั้น Undo → กด `Ctrl+Z` ครั้งเดียวเพื่อย้อนขั้นนั้น ส่วนเครื่องมือที่สร้างทั้งฉาก (พาร์ติเคิล ท่าตัวละคร เทมเพลต จังหวะเฟรม) ใช้หลายขั้น
 4. ใช้เครื่องมือใน Aseprite วาดแทรกได้ตลอด
 5. ถ้าเป็น Animation กด `Enter` ใน Aseprite เพื่อดูพรีวิว
 
@@ -243,9 +245,9 @@ setup จะเขียนรายการชื่อ `"aseprite"` หน้
 - `เพิ่มเลเยอร์ Shadow ความโปร่งแสง 50% โหมด multiply`
 - `เซฟเป็น art/cat.aseprite และ export เป็น art/cat.gif`
 
-ไฟล์ที่เปิด บันทึก หรือส่งออกต้องอยู่ในโฟลเดอร์ที่เซิร์ฟเวอร์เริ่มทำงาน ถ้าต้องการโฟลเดอร์อื่น ให้ตั้ง `ASEPRITE_MCP_FS_ROOT` หรือใส่ `*` เพื่อปิดการจำกัด
+ไฟล์ที่เปิด บันทึก หรือส่งออกต้องอยู่ในโฟลเดอร์เดียว ดูได้ที่ `filesRoot` ใน `get_status` ปกติคือโฟลเดอร์ที่เซิร์ฟเวอร์เริ่มทำงาน ถ้าแอปเริ่มเซิร์ฟเวอร์ในโฟลเดอร์ระบบ เช่น `C:\Windows\System32` จะใช้โฟลเดอร์ `aseprite-mcp` ในโฟลเดอร์ผู้ใช้แทน พาธแบบสั้นเริ่มจากโฟลเดอร์นี้ ถ้าต้องการโฟลเดอร์อื่น ให้ตั้ง `ASEPRITE_MCP_FS_ROOT` หรือใส่ `*` เพื่อปิดการจำกัด
 
-ถ้า Aseprite เคยเชื่อมแล้วหลุด โหมด auto จะรอสักครู่แล้วแจ้งว่ายังไม่เชื่อม จะไม่ไปวาดไฟล์เบื้องหลังเงียบๆ ถ้าต้องการไฟล์นั้นจริงๆ ให้ตั้ง `ASEPRITE_MODE=headless` ถ้าพอร์ตถูกแย่ง `auto` จะใช้ headless และบอกใน `get_status`
+ถ้า Aseprite เคยเชื่อมแล้วหลุด โหมด auto จะรอสักครู่แล้วแจ้งว่ายังไม่เชื่อม จะไม่ไปวาดไฟล์เบื้องหลังเงียบๆ ถ้าต้องการไฟล์นั้นจริงๆ ให้ตั้ง `ASEPRITE_MODE=headless` แต่ละแชทมีไฟล์เบื้องหลังของตัวเอง จึงควรสั่งบันทึกงานที่ต้องการเก็บ ถ้าพอร์ตถูกแย่ง `auto` จะใช้ headless และบอกใน `get_status`
 
 เครื่องมือยังแก้แท็กแอนิเมชัน ส่งออก spritesheet ย่อ/ตัด/พลิก/หมุนแคนวาส จัดเลเยอร์ ย้ายเซล และกำหนด selection ได้ ยังไม่รองรับ tilemap, slice, grid และเลเยอร์ข้อความ
 
@@ -270,7 +272,7 @@ origin 0 0
 
 `scene_layers` สร้าง `bg-far`, `bg-mid`, `fg` และ `fx` ในครั้งเดียว `generate_particles` วาดลูปที่กำหนดด้วย seed ของฝน หิมะ ใบไม้ ไฟ ควัน ประกาย หิ่งห้อย หรือฝุ่น (หรือ glyph ที่กำหนดเอง) ลงเลเยอร์ใหม่ อนุภาคใกล้ตัวใหญ่และเร็วกว่า เฟรมสุดท้ายต่อกับเฟรมแรก และพิกเซลทึบถ้าไม่ได้ขอให้โปร่ง `preview_tiled` เรียงเซลหรือพื้นที่เป็นตาราง 3×3 ในภาพหน้าจอ เพื่อดูรอยต่อของไทล์ ไฟล์สไปรต์ไม่ถูกแก้
 
-`draw`, `layer`, `frame`, `sprite`, `cel` และ `palette` รวมคำสั่งที่เกี่ยวกันไว้หลังพารามิเตอร์ `action` ชื่อเดิมเช่น `draw_pixels`, `add_layer`, `add_frame` ยังใช้ได้ เป็นชื่อเก่าที่เลิกใช้แล้ว แต่รับอาร์กิวเมนต์ชุดเดิม `tools/list` ของเซิร์ฟเวอร์นี้มี 81 เครื่องมือ และ JSON ยาว 54806 ไบต์ ก่อนรวมกลุ่มมี 75 เครื่องมือ และ 65538 ไบต์
+`draw`, `layer`, `frame`, `sprite`, `cel` และ `palette` รวมคำสั่งที่เกี่ยวกันไว้หลังพารามิเตอร์ `action` คำอธิบายของ `action` บอกอาร์กิวเมนต์ของแต่ละคำสั่ง ถ้าส่งอาร์กิวเมนต์ที่คำสั่งนั้นไม่รับจะได้ข้อผิดพลาด ชื่อเดิมเช่น `draw_pixels`, `add_layer`, `add_frame` ยังเรียกใช้ได้ด้วยอาร์กิวเมนต์ชุดเดิม แต่ไม่แสดงใน `tools/list` แล้ว ถ้าแอปเรียกได้เฉพาะเครื่องมือที่มองเห็น ให้ตั้ง `ASEPRITE_MCP_LIST_OLD_NAMES=1` รายการนี้มี 39 เครื่องมือ และ JSON ยาวประมาณ 45 KB
 
 `bun run scripts/evals/run.ts` รันบรีฟคงที่สี่ชุดแบบ headless แล้วเขียน `artifacts/evals/summary.md` ต้องมี Aseprite จึงไม่รันใน CI
 
@@ -393,6 +395,7 @@ node dist/bin.js setup --cursor
 | แอป AI หา `node` หรือ `npx` ไม่เจอ | ใน MCP config ใส่พาธเต็มของ `node.exe` หรือ `npx.cmd` (Windows: รัน `where.exe node` และ `where.exe npx` ใน PowerShell) |
 | ไม่เห็นปลั๊กอิน / Disconnected | **Edit → Preferences → Extensions** → เปิด **Aseprite MCP Bridge** → รีสตาร์ท Aseprite → **File → MCP Bridge... → Connect** ขณะเปิดแอป AI อยู่ |
 | พอร์ต 7777 ชนกัน | มักมี `aseprite` สองที่ (`.cursor/mcp.json` ของโปรเจกต์ **และ** `~/.cursor/mcp.json`) หรือโปรเซส Node ค้าง รัน `npx -y @steper158x/aseprite_mcp setup --cursor` อีกครั้ง (จะลบรายการซ้ำ) ฆ่าโปรเซสค้าง แล้วรีเฟรช MCP ครั้งเดียว สุดท้ายค่อยใส่ `"ASEPRITE_MCP_PORT": "7778"` ใน `env` แล้วรัน setup หรือรีสตาร์ทเซิร์ฟเวอร์ให้เขียนไฟล์บริดจ์ใหม่ จากนั้นรีสตาร์ท Aseprite ส่วนขยายจะอ่านพอร์ตจากไฟล์นั้นตอนเชื่อมต่อ |
+| "Aseprite request … timed out" | ดูที่หน้าต่าง Aseprite มักมีหน้าต่างถามสิทธิ์สคริปต์เปิดค้างอยู่ ให้ติ๊ก **Give full trust to this script** แล้วกดอนุญาต |
 | โหมด Headless ไม่ทำงาน | เช็คว่า `ASEPRITE_PATH` ชี้ไปที่ไฟล์ `Aseprite.exe` / `aseprite` จริง ไม่ใช่โฟลเดอร์ |
 | setup เขียนไฟล์ผิดที่ | ถ้าใช้ Cursor ให้รัน setup จากในโฟลเดอร์โปรเจกต์ที่เปิดอยู่ ใช้ `--print` ดูก่อนค่อยเขียน |
 | `npm run build` พัง | รันจากโฟลเดอร์รากของ repository ด้วย Node.js 20 ขึ้นไป ต้อง `npm install` ให้จบก่อน เพื่อให้มี `esbuild` |
@@ -419,7 +422,8 @@ node dist/bin.js setup --cursor
 | `ASEPRITE_MODE` | `auto` | `auto`, `live`, หรือ `headless` ถ้าเคยเชื่อม GUI แล้วหลุด `auto` จะรอให้กลับมา ไม่สลับไปวาดไฟล์เบื้องหลังเงียบๆ ถ้าโปรเซสนี้จับพอร์ตไม่ได้ `auto` จะใช้ headless และบอกเหตุผล |
 | `ASEPRITE_MCP_PORT` | `7777` | พอร์ตพรีวิวและการเชื่อมต่อ setup บันทึกไว้ให้ส่วนขยายใช้พอร์ตเดียวกัน |
 | `ASEPRITE_MCP_TOKEN` | สร้างให้ | รหัสลับที่ใช้ร่วมกัน `setup` เป็นคนสร้าง ถ้ายังไม่มี เซิร์ฟเวอร์จะสร้างตอนเริ่มทำงาน |
-| `ASEPRITE_MCP_FS_ROOT` | โฟลเดอร์ที่เซิร์ฟเวอร์เริ่ม | เปิด/บันทึก/ส่งออกต้องอยู่ในโฟลเดอร์นี้ ใส่ `*` หรือ `unrestricted` เพื่อปิดการจำกัด |
+| `ASEPRITE_MCP_LIST_OLD_NAMES` | ไม่ตั้ง | ใส่ `1` เพื่อแสดงชื่อเครื่องมือเดิมใน `tools/list` |
+| `ASEPRITE_MCP_FS_ROOT` | โฟลเดอร์ที่เซิร์ฟเวอร์เริ่ม หรือ `~/aseprite-mcp` ถ้าเป็นโฟลเดอร์ระบบ | เปิด/บันทึก/ส่งออกต้องอยู่ในโฟลเดอร์นี้ ใส่ `*` หรือ `unrestricted` เพื่อปิดการจำกัด |
 | `ASEPRITE_MCP_OPEN_PREVIEW` | `0` | ตั้ง `1` เพื่อเปิดหน้าพรีวิวตอนเซิร์ฟเวอร์เริ่ม |
 | `ASEPRITE_MCP_ALLOW_LUA` | ไม่ตั้ง | ตั้ง `1` เพื่อเปิด `run_lua` และต้องเปิด Allow run_lua ใน **File → MCP Bridge...** ด้วย |
 | `ASEPRITE_MCP_CALL_TIMEOUT_MS` | `15000` | เวลารอคำสั่งแบบสด |
@@ -447,7 +451,7 @@ node dist/bin.js setup --cursor
 | `bun run build` | สคริปต์บิลด์เดียวกับ `npm run build` |
 | `npm run typecheck` | ตรวจชนิดด้วย `tsc --noEmit` |
 | `npm run start:node` | รันเซิร์ฟเวอร์ MCP ด้วย Node |
-| `npm test` | รันเทส (ต้องมี Bun ใน `PATH`) |
+| `npm test` | รันเทส (ต้องมี Bun ใน `PATH`) ตั้ง `ASEPRITE_PATH` เพื่อรัน `tests/aseprite.test.ts` กับ Aseprite จริงด้วย CI ไม่มี Aseprite จึงข้ามไฟล์นี้ ควรรันก่อนออก Release |
 | `bun run build:binaries` | คอมไพล์ไฟล์ executable สำหรับ Release (ต้องมี Bun) |
 | `node dist/bin.js setup --help` | ดูตัวเลือกตัวช่วยติดตั้ง |
 | `node dist/bin.js install-plugin` | ติดตั้งส่วนขยายลง Aseprite |
