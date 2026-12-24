@@ -2,7 +2,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { resolve } from "node:path";
 
+const GROUPED_TOOLS = ["draw", "layer", "frame", "sprite", "cel", "palette"];
+
+/** Old per-action names. They stay callable, and are listed only with ASEPRITE_MCP_LIST_OLD_NAMES=1. */
 const EXPECTED_TOOLS = [
+  ...GROUPED_TOOLS,
   "get_status",
   "ping",
   "get_sprite_info",
@@ -67,6 +71,8 @@ async function main(): Promise<void> {
   for (const [k, v] of Object.entries(process.env)) {
     if (typeof v === "string") childEnv[k] = v;
   }
+
+  childEnv.ASEPRITE_MCP_LIST_OLD_NAMES = "1";
 
   const transport = new StdioClientTransport({
     command: process.execPath,
